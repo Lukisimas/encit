@@ -1095,3 +1095,31 @@ No se modificaron DNS, Nginx, firewall, certificados ni servicios. No se inició
 - [x] Ratificar que TEST debe permanecer interno y no publicarse en DNS público.
 - [ ] Identificar el mecanismo DNS privado/institucional y el resolver que debe utilizar la red autorizada.
 - [ ] Validar la resolución interna y el acceso restringido antes de modificar el enrutamiento Nginx.
+
+
+## 40. Corrección del diagnóstico: DNS privado OPNsense para DEV y TEST (30-nov-2026)
+
+Se aclara y corrige la interpretación de las secciones 37–39. **DEV y TEST son entornos internos** y sus nombres deben resolverse mediante el DNS privado de OPNsense previamente configurado y documentado. No se deben publicar sus registros en DNS públicos ni habilitar acceso desde Internet.
+
+### Diseño DNS interno ya establecido
+
+- En la VLAN 50, el resolver DNS de OPNsense es `10.129.100.1`; el servidor `pruebas` utiliza `10.129.100.2`.
+- Los Host Overrides internos documentados incluyen `xitle.dev.encit.unam.mx` y `xitle.test.encit.unam.mx`, ambos dirigidos al servidor interno `10.129.100.2`.
+- El resolver de Docker `127.0.0.11` no constituye el DNS autoritativo de estos nombres: reenvía las consultas según los DNS configurados para el contenedor/host.
+- La resolución de nombres internos debe probarse consultando OPNsense desde las redes autorizadas. Los resolvers institucionales externos `132.248.10.2` y `132.248.204.1` no son la referencia para validar los Host Overrides privados.
+
+### Reinterpretación de la inspección del 30-nov-2026
+
+El host `pruebas` reportó en `/etc/resolv.conf` los resolvers `132.248.10.2` y `132.248.204.1`, y no obtuvo respuesta IPv4 para `xitle.test.encit.unam.mx` ni `revista.test.encit.unam.mx`. El contenedor proxy usa `127.0.0.11` y hereda esos resolvers externos.
+
+Este resultado evidencia una **desalineación de la configuración DNS efectiva del host TEST respecto del diseño interno documentado**. No evidencia una necesidad de publicar registros públicos, ni permite concluir que el Host Override de OPNsense esté ausente. Las consultas anteriores no se dirigieron al resolver privado previsto.
+
+### Decisiones y acciones pendientes
+
+- Mantener DEV y TEST privados, sin publicación DNS pública y sin exposición desde Internet.
+- Verificar directamente en OPNsense el estado de los Host Overrides y consultar `xitle.test.encit.unam.mx` y `xitle.dev.encit.unam.mx` contra `10.129.100.1` desde la VLAN 50.
+- Corregir de forma controlada la configuración DNS del host TEST y la resolución heredada por Docker para que utilicen el resolver interno previsto; antes, inspeccionar el mecanismo persistente de configuración de red del host y el Compose del proxy. No editar todavía esos archivos ni reiniciar servicios.
+- Verificar que los clientes de las redes autorizadas resuelvan los nombres internos y que las redes no autorizadas/Internet no tengan acceso a DEV ni TEST.
+- Una vez comprobada la resolución privada, alinear el `server_name` de Nginx con `xitle.test.encit.unam.mx`, conservando el alias interno upstream `revista-test-web`; aplicar el cambio sólo con autorización y validar `nginx -t` y HTTPS desde la red interna.
+
+Esta corrección es documental y de interpretación. No se modificaron OPNsense, DNS, Nginx, firewall, certificados, archivos del host ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
