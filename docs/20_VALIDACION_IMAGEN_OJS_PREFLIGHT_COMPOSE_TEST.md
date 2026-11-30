@@ -1123,3 +1123,33 @@ Este resultado evidencia una **desalineación de la configuración DNS efectiva 
 - Una vez comprobada la resolución privada, alinear el `server_name` de Nginx con `xitle.test.encit.unam.mx`, conservando el alias interno upstream `revista-test-web`; aplicar el cambio sólo con autorización y validar `nginx -t` y HTTPS desde la red interna.
 
 Esta corrección es documental y de interpretación. No se modificaron OPNsense, DNS, Nginx, firewall, certificados, archivos del host ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
+
+
+## 41. Validación directa de Host Overrides en DNS privado OPNsense (30-nov-2026)
+
+Desde el host TEST `pruebas` se consultó directamente el resolver OPNsense de la VLAN 50, `10.129.100.1`, mediante consultas DNS tipo A para los hostnames internos de DEV y TEST.
+
+### Resultados observados
+
+Ambas consultas devolvieron `NOERROR`, con las banderas `aa` (respuesta autoritativa) y `rd`:
+
+| Consulta | TTL | Respuesta A |
+|---|---:|---|
+| `xitle.dev.encit.unam.mx` | 3600 | `10.129.100.2` |
+| `xitle.test.encit.unam.mx` | 3600 | `10.129.100.2` |
+
+### Conclusión
+
+**Los Host Overrides de OPNsense funcionan y entregan las direcciones internas previstas para DEV y TEST.** Queda confirmado que OPNsense `10.129.100.1` es el resolver privado que debe utilizar el host TEST y los clientes de la VLAN/red autorizada para resolver estos nombres.
+
+La falta de resolución observada previamente con los resolvers `132.248.10.2` y `132.248.204.1` se explica por la diferencia entre los DNS institucionales configurados actualmente en el host y el DNS privado OPNsense definido en la arquitectura. El contenedor Docker usa `127.0.0.11` y reenvía las consultas a los resolvers configurados para él, por lo que también deberá verificarse su resolución después de corregir el DNS efectivo del host.
+
+### Siguientes acciones
+
+- Inspeccionar el mecanismo persistente que configura DNS en `pruebas` (NetworkManager, systemd-networkd, ifupdown u otro) antes de cambiarlo.
+- Alinear el DNS del host TEST con `10.129.100.1` sin sobrescribir de forma improvisada la configuración de red persistente.
+- Verificar que el contenedor proxy pueda resolver ambos nombres internos después de la corrección.
+- Comprobar desde clientes de las redes autorizadas la resolución interna y mantener bloqueado el acceso desde redes no autorizadas/Internet.
+- Una vez resuelto el hostname desde el entorno interno, corregir el `server_name` del vhost TEST para que coincida con `xitle.test.encit.unam.mx`, mediante cambio aprobado y validación posterior.
+
+La consulta DNS fue de sólo lectura. No se modificaron OPNsense, DNS, archivos del host, Docker, Nginx, firewall, certificados ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
