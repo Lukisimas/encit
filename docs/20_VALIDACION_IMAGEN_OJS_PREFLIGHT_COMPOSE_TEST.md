@@ -1199,3 +1199,37 @@ Queda pendiente, con la autorización operativa correspondiente, alinear ambos b
 - [x] Validar la sintaxis del Compose, la resolución desde host y proxy, y `nginx -t`.
 - [x] Recrear únicamente el proxy y comprobar su estado posterior.
 - [ ] Alinear el hostname del vhost TEST y validar HTTPS interno extremo a extremo.
+
+
+## 43. Alineación del vhost Nginx con el hostname canónico TEST (30-nov-2026)
+
+Con la resolución DNS privada ya corregida y validada desde el host TEST y el proxy (sección 42), se alineó el vhost Nginx con el hostname canónico interno `xitle.test.encit.unam.mx`.
+
+### Cambio aplicado
+
+- Archivo fuente en el host: `/srv/encit/platform/control/proxy/conf.d/revista.test.encit.unam.mx.conf`.
+- Respaldo creado antes de editar: `/srv/encit/platform/control/proxy/conf.d/revista.test.encit.unam.mx.conf.bak-20261130-174149`.
+- Se sustituyeron únicamente las dos directivas `server_name revista.test.encit.unam.mx;` (bloques HTTP/80 y HTTPS/443) por `server_name xitle.test.encit.unam.mx;`.
+- Se conservaron el nombre del archivo, el certificado `wildcard-test.crt`, su clave, el resolver Docker y el upstream `http://revista-test-web:80`. No se modificaron alias Docker ni la configuración OJS.
+- `nginx -t` terminó correctamente y se ejecutó una recarga graciosa de Nginx. El volcado efectivo `nginx -T` confirmó el hostname nuevo en ambos bloques.
+
+### Validaciones HTTP/HTTPS
+
+- Una petición HTTP con resolución forzada local al puerto 80 devolvió `301 Moved Permanently` y `Location: https://xitle.test.encit.unam.mx/`.
+- Una petición HTTPS con resolución forzada local al puerto 443 completó la negociación TLS y recibió `HTTP/2 502` desde Nginx. La prueba utilizó `curl -k`, por lo que **no valida la cadena de confianza ni la verificación del nombre del certificado**.
+- El `502 Bad Gateway` es compatible con el estado previsto: el upstream OJS `revista-test-web:80` todavía no está activo. No demuestra un fallo de TLS ni acredita que OJS funcione.
+- El contenedor `encit-control-platform-proxy-1` permaneció en estado `Up`.
+
+### Alcance y pendientes
+
+El vhost ya reconoce el hostname canónico y HTTP redirige a HTTPS. La cobertura SAN del certificado wildcard fue comprobada previamente en la sección 36, pero queda pendiente validar la cadena de confianza y el nombre durante un handshake sin omitir la verificación. También queda pendiente probar el recorrido HTTPS hacia OJS cuando su inicio sea autorizado.
+
+No se inició OJS ni MariaDB. No se modificaron DNS, firewall, certificados, redes Docker, producción ni los demás servicios del proxy.
+
+- [x] Respaldar el vhost antes del cambio.
+- [x] Alinear ambos bloques `server_name` con `xitle.test.encit.unam.mx`.
+- [x] Validar `nginx -t`, recargar Nginx y comprobar la configuración efectiva.
+- [x] Confirmar la redirección HTTP a HTTPS con el hostname canónico.
+- [x] Confirmar que el vhost HTTPS responde y que el proxy permanece activo.
+- [ ] Validar cadena de confianza y hostname del certificado sin desactivar la verificación TLS.
+- [ ] Validar proxy → OJS con OJS/MariaDB iniciados mediante autorización expresa.
