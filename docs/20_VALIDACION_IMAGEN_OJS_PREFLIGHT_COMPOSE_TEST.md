@@ -1006,3 +1006,30 @@ La inspección reportada no modificó archivos, certificados, DNS ni servicios. 
 - [ ] Verificar los SAN del certificado TLS.
 - [ ] Alinear hostname, vhost, certificado y configuración OJS mediante un cambio aprobado.
 - [ ] Validar HTTPS y el recorrido proxy → OJS en ejecución con autorización expresa.
+
+
+## 36. Verificación SAN del certificado TLS de TEST (30-nov-2026)
+
+Se inspeccionó el certificado configurado en el vhost TEST, dentro del contenedor `encit-control-platform-proxy-1`, mediante `openssl x509`. La consulta fue de sólo lectura y reportó:
+
+- Archivo: `/etc/nginx/certs/wildcard-test.crt`.
+- Subject: `C=MX, O=UNAM, OU=ENCiT, CN=*.test.encit.unam.mx`.
+- Issuer: `ENCiT Internal Root CA`.
+- Vigencia: desde el 21-ago-2026 22:30:41 GMT hasta el 23-nov-2028 22:30:41 GMT.
+- SAN: `DNS:*.test.encit.unam.mx` y `DNS:test.encit.unam.mx`.
+
+**Resultado:** el SAN comodín `*.test.encit.unam.mx` cubre tanto `xitle.test.encit.unam.mx` como `revista.test.encit.unam.mx`, al ser nombres con un único nivel inmediatamente anterior a `test.encit.unam.mx`. Por tanto, el certificado actual no necesita sustituirse para utilizar el hostname canónico `xitle.test.encit.unam.mx`. La cobertura se determina por SAN; el CN coincide también con el comodín.
+
+### Conclusión consolidada
+
+La discrepancia pendiente identificada en la sección 35 queda acotada al enrutamiento por nombre en Nginx: ambos bloques HTTP/HTTPS todavía declaran `server_name revista.test.encit.unam.mx`, mientras que OJS utiliza `xitle.test.encit.unam.mx`. El upstream `revista-test-web:80` y los encabezados de proxy observados siguen siendo coherentes con Compose. El certificado ya cubre el hostname OJS.
+
+El cambio mínimo propuesto, pendiente de aprobación, es sustituir el `server_name` en ambos bloques por `xitle.test.encit.unam.mx`. El nombre del archivo de configuración y el alias interno `revista-test-web` pueden conservarse; no es necesario cambiar el certificado. Antes de modificar Nginx debe comprobarse la resolución DNS interna del hostname y el alcance de cualquier consumidor del nombre heredado.
+
+No se modificaron Nginx, DNS, certificados, configuración OJS ni servicios. No se realizó handshake TLS ni petición HTTPS de extremo a extremo; tampoco se inició OJS/MariaDB ni se modificó PROD.
+
+- [x] Inspeccionar Subject, Issuer, vigencia y SAN del certificado TLS.
+- [x] Confirmar que el SAN cubre `xitle.test.encit.unam.mx`.
+- [x] Determinar que no se requiere sustituir el certificado para el hostname canónico.
+- [ ] Aprobar y aplicar la alineación de `server_name` en ambos bloques Nginx.
+- [ ] Validar DNS interno, `nginx -t`, recarga controlada y HTTPS extremo a extremo con autorización expresa.
