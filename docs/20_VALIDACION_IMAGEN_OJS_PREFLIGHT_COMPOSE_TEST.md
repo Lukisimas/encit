@@ -889,3 +889,47 @@ La disponibilidad de directorios, redes e imágenes quedó comprobada por separa
 - [ ] Preparar Compose TEST y sus variables sólo después de resolver la precondición.
 - [ ] Ejecutar validación estática de Compose sin mostrar secretos.
 - [ ] Obtener autorización independiente antes de iniciar servicios.
+
+## 33. Compose inicial de TEST creado y validado estáticamente (30-nov-2026)
+
+Tras corregir la comprobación de precondiciones para usar el HEAD real del checkout Gitea, se creó el manifiesto local `deploy/testing/compose.yaml` en `encit/revista`, rama `feature/ojs-3.5-dockerfile`, HEAD `c8ffebca36e8f62315630a8014d3ecf4e6f033bea`.
+
+### Diseño aplicado
+
+- Servicios iniciales: `db` (MariaDB 11.8.9 fijada por digest) y `web` (imagen local `encit/revista:ojs-3.5.0-6-test`).
+- MariaDB se conecta únicamente a la red externa existente `ojs_internal`.
+- OJS web se conecta a `ojs_internal` y a `encit_control_edge`, con alias `revista-test-web` para el proxy de TEST.
+- Ambas redes se declaran como externas para reutilizar las redes existentes, sin que Compose intente crear redes con prefijos de proyecto.
+- `config.inc.php` se monta en `/var/www/html/config.inc.php` en sólo lectura.
+- Los directorios persistentes se montan en las rutas OJS previstas: MariaDB en `/var/lib/mysql`, archivos privados en `/var/ojs-files`, contenido público en `/var/www/html/public` y caché en `/var/www/html/cache`.
+- El servicio web espera a que el healthcheck de MariaDB indique estado saludable.
+
+### Validación observada
+
+El usuario ejecutó la creación y validación en el host TEST y reportó:
+
+- `docker compose config` aceptó el manifiesto.
+- Se verificó que sólo se declararon los servicios `db` y `web`.
+- Se verificaron las redes externas y el aislamiento de MariaDB en la red interna.
+- Se verificó el montaje de `config.inc.php` en sólo lectura.
+- Se verificó la dependencia del servicio web respecto al estado saludable de MariaDB.
+- El archivo resultante es `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml`, propietario `root:root`, modo `0640`, tamaño reportado 1533 bytes.
+- El estado Git local continuó mostrando `?? deploy/`; el artefacto sigue sin seguimiento en el checkout Gitea.
+
+### Alcance y pendientes
+
+**Esta validación es estática, no una prueba de ejecución.** No se crearon ni iniciaron contenedores, no se descargaron imágenes y no se modificó producción. El archivo privado `.env` no se mostró ni se añadió a Git. No se añadieron `MARIADB_DATA_DIR` ni `OJS_CACHE_DIR`; el manifiesto usa directamente las rutas TEST ya comprobadas para MariaDB y caché.
+
+Pendiente antes de desplegar TEST:
+
+- Revisar el manifiesto completo y confirmar su correspondencia con la versión actual del Dockerfile y la configuración de OJS.
+- Decidir y documentar el procedimiento de inicialización de MariaDB y la política de respaldos.
+- Revisar el comportamiento real de permisos y escritura de los montajes al ejecutar los servicios.
+- Autorizar expresamente cualquier `pull`, `create`, `up` o inicio de contenedores.
+- Incorporar los artefactos al flujo de versionado de Gitea sólo después de revisar los cambios locales y recibir autorización para commit/push.
+
+- [x] Crear `deploy/testing/compose.yaml` en el checkout local.
+- [x] Validar estáticamente la definición Compose.
+- [x] Confirmar que no se iniciaron contenedores ni se descargaron imágenes.
+- [ ] Revisar el contenido íntegro del Compose y su coherencia con OJS 3.5.0-6.
+- [ ] Probar TEST con autorización explícita.
