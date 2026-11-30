@@ -682,3 +682,69 @@ El error no ejecutó `generate-config.sh`, no creó ni modificó `config.inc.php
 - [ ] Inspeccionar existencia, propietario y modo de `deploy/testing/.env` sin mostrar su contenido.
 - [ ] Completar el archivo privado TEST con credenciales independientes y validar sus variables sin revelarlas.
 - [ ] Generar `config.inc.php` persistente únicamente después de superar el preflight y con autorización expresa.
+
+## 28. Generación y validación de configuración persistente OJS TEST (30-nov-2026)
+
+Se completó la preparación del entorno privado TEST en el host `pruebas` y se generó la configuración persistente de OJS mediante `deploy/scripts/generate-config.sh`.
+
+### Archivo privado de entorno
+
+La inspección confirmó que `deploy/testing/.env` existe con propietario `root:root` y modo `0600`. La edición se completó mediante un archivo temporal privado, sin mostrar ni registrar los valores secretos. La validación previa reportó:
+
+- Variables requeridas presentes y valores no secretos correspondientes al entorno TEST.
+- Credenciales de MariaDB presentes, independientes y no mostradas.
+- `SMTP_USER` y `SMTP_PASSWORD` vacías, acorde con el uso de Mailpit sin autenticación.
+- Instalación final del archivo con propietario `root:root` y modo `0600`.
+
+No se incorporó el contenido del archivo `.env` ni credenciales a este repositorio.
+
+### Preflight de generación
+
+El preflight de sólo lectura terminó con resultado satisfactorio. Confirmó:
+
+- Generador ejecutable y archivo `.env` legible.
+- Propietario y modo del `.env`: `root:root`, `0600`.
+- Directorios persistentes `config`, `files` y `public` existentes.
+- Directorio `config` con propietario numérico `33:33` y modo `0750`.
+- Ausencia previa de `config.inc.php`.
+- Variables TEST correctas, credenciales presentes e independientes, sin imprimir secretos.
+- Imagen local disponible: `encit/revista:ojs-3.5.0-6-test`.
+
+El preflight no creó ni modificó archivos y no inició contenedores.
+
+### Generación persistente
+
+Con la autorización expresa para este paso, se ejecutó el generador sobre `deploy/testing/.env`. La herramienta reportó creación exclusiva de `config.inc.php`, preservación del template oficial, generación de secretos sin mostrarlos y aplicación de las directivas acordadas: `installed=Off`, `sandbox=Off` y ejecutores integrados desactivados.
+
+La verificación posterior en el host confirmó:
+
+- Ruta: `/srv/encit/data/revista/test/config/config.inc.php`.
+- Propietario numérico: `33:33`; modo: `0640`.
+- Lectura efectiva por `www-data`.
+- Directivas TEST verificadas: URL HTTPS, zona horaria `America/Mexico_City`, `force_ssl=On`, `files_dir=/var/ojs-files`, `public_files_dir=public` y SMTP hacia `mailpit:1025`.
+- `installed=Off`, `sandbox=Off`, `job_runner=Off`, `process_jobs_at_task_scheduler=Off` y `task_runner=Off`.
+- Credenciales de base de datos presentes, sin mostrarlas.
+- `app_key` Base64 válida de 32 bytes; `salt` y `api_key_secret` con formato hexadecimal de 64 caracteres y valores distintos.
+- No quedaron archivos temporales del generador.
+
+SHA-256 del archivo persistente verificado:
+
+```text
+41850190641b840b49df1394bf42c04d63e575d57df8f146034ab12f9576bf5b
+```
+
+### Corrección del estado registrado en la sección 27
+
+La inspección posterior confirmó que el archivo `.env` sí había sido creado por `sudo install`; el rechazo de `sudoedit` no lo eliminó. Posteriormente se completó la edición segura y se validó el archivo privado, por lo que quedan satisfechas las comprobaciones pendientes de la sección 27 relativas a existencia, propietario, modo y variables.
+
+### Límites y estado operativo
+
+La generación y validación de la configuración persistente quedaron completadas. **No se ejecutó Compose, no se inició ningún contenedor OJS/MariaDB, no se publicó la imagen en un Registry y no se modificó PROD.** La autorización utilizada cubrió exclusivamente la generación de `config.inc.php`; cualquier inicio de servicios requiere autorización independiente y validaciones previas adicionales.
+
+- [x] Confirmar existencia, propietario y modo del `.env` privado.
+- [x] Completar y validar las variables TEST sin revelar credenciales.
+- [x] Ejecutar el preflight sin modificar archivos ni iniciar contenedores.
+- [x] Generar `config.inc.php` persistente de forma exclusiva.
+- [x] Verificar propietario, modo, lectura por `www-data`, directivas, secretos y ausencia de temporales.
+- [ ] Resolver y validar la conectividad SMTP de worker/scheduler con Mailpit dentro del diseño de redes antes de Compose.
+- [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
