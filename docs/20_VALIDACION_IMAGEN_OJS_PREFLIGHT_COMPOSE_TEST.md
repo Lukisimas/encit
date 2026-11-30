@@ -813,3 +813,47 @@ No se ejecutó Compose para levantar el stack, no se habilitaron worker/schedule
 - [x] Validar aceptación de `EHLO` con respuesta `250`.
 - [x] Confirmar que la prueba no dejó contenedores OJS persistentes en ejecución.
 - [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
+
+
+## 31. Preflight estático de Compose TEST: incompatibilidades de entorno y red (30-nov-2026)
+
+Se completó una inspección de sólo lectura del host `pruebas` y una revisión del manifiesto y los ejemplos versionados en la rama `docs/storage-xitle-hostnames` del PR #1. No se ejecutó `docker compose config`, no se creó ni inició ningún servicio y no se modificó PROD.
+
+### Estado local confirmado en TEST
+
+La inspección reportada por el administrador confirmó:
+
+- `deploy/testing/.env`: existe, propietario `root:root`, modo `0600`; se enumeraron sus nombres de variables sin mostrar valores.
+- Variables declaradas: `IMAGE`, `MARIADB_DATABASE`, `MARIADB_PASSWORD`, `MARIADB_ROOT_PASSWORD`, `MARIADB_USER`, `OJS_CONFIG_DIR`, `OJS_FILES_DIR`, `OJS_PUBLIC_DIR`, `OJS_SANDBOX`, `PUBLIC_BASE_URL`, `SMTP_HOST`, `SMTP_PASSWORD`, `SMTP_PORT`, `SMTP_USER`.
+- Directorios persistentes: `mariadb` con UID/GID `999:999`, modo `0750`; `config`, `files`, `public` y `cache` con UID/GID `33:33`, modo `0750`.
+- `config/config.inc.php`: UID/GID `33:33`, modo `0640`, tamaño 21,564 bytes.
+- Redes existentes: `ojs_internal` (bridge, `Internal=true`) y `encit_control_edge` (bridge, `Internal=false`).
+- Imágenes locales: `encit/revista:ojs-3.5.0-6-test`, ID `sha256:fc6c786114056dc70319c2a04f4a26389ab80f9b85613cbba1074b6a792146c5`; MariaDB 11.8.9, ID `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+- No hay contenedores cuyo nombre coincida con `revista-test`.
+- El checkout local Gitea sigue en `feature/ojs-3.5-dockerfile`, con `deploy/` sin seguimiento (`?? deploy/`).
+
+### Incompatibilidades encontradas en los archivos versionados del PR
+
+Se inspeccionaron `repos/revista/deploy/testing/docker-compose.yml`, `repos/revista/deploy/testing/.env.example` y `repos/revista/scripts/generate-config.sh` en la rama del PR. El Compose presenta estas discrepancias respecto del entorno TEST ya preparado:
+
+1. **Variables sin correspondencia:** el Compose requiere `REGISTRY` e `IMAGE_TAG` para formar la imagen `${REGISTRY}/encit/ojs:${IMAGE_TAG}`, pero el `.env` real inspeccionado declara `IMAGE` y no declara aquellas dos variables. La imagen local validada se llama `encit/revista:ojs-3.5.0-6-test`, no `git.infra.encit.unam.mx/encit/ojs:...`.
+2. **Rutas de persistencia ausentes:** el Compose referencia `MARIADB_DATA_DIR` y `OJS_CACHE_DIR`; ninguna aparece entre las variables declaradas en el `.env` real. Las carpetas existen en el host, pero el Compose no puede inferir sus rutas a partir de `MARIADB_DATA_DIR` y `OJS_CACHE_DIR` si no se definen.
+3. **Red interna no reutilizada explícitamente:** el Compose declara `ojs_internal` como una red bridge administrada por el proyecto, sin `external: true` ni nombre explícito. El host ya tiene una red independiente llamada `ojs_internal` a la que está conectado Mailpit. Con el nombre de proyecto `encit-revista-test`, Compose puede crear una red propia con nombre prefijado, en lugar de reutilizar la red existente; los servicios OJS no compartirían entonces la red donde resuelve `mailpit`.
+4. **Generador versionado desfasado:** el archivo `repos/revista/scripts/generate-config.sh` consultado en el PR usa `REGISTRY`/`IMAGE_TAG`, obtiene la configuración mediante `source` del entorno, espera `OJS_APP_KEY` y configura `installed=On`. El flujo local que se ejecutó y validó en TEST utiliza `IMAGE`, genera secretos sin mostrarlos y dejó `installed=Off`. Son implementaciones distintas; el archivo versionado no representa el generador que produjo la configuración persistente actualmente validada.
+
+El `.env.example` versionado también incluye `OJS_SANDBOX=On` y un marcador de imagen OJS 3.5.0-5, mientras que el entorno persistente validado utiliza `OJS_SANDBOX=Off` y la imagen local OJS 3.5.0-6. El ejemplo no debe copiarse ni utilizarse como entorno operativo sin reconciliarlo.
+
+### Resultado y acciones requeridas
+
+**Resultado: preflight estático bloqueado por incompatibilidad entre Compose, ejemplo de entorno, generador versionado y configuración real de TEST.** No se debe ejecutar `docker compose config` con estos archivos ni intentar iniciar servicios hasta reconciliar las variables, la referencia de imagen, las rutas persistentes y el nombre/reutilización de la red.
+
+Antes de una futura validación estática deben actualizarse coordinadamente los manifiestos y el generador versionados, preservando los secretos fuera de Git, y comprobarse que Compose apunta a la red `ojs_internal` ya existente y a la imagen OJS realmente validada. Los cambios del repositorio Gitea deben realizarse en su rama de aplicación mediante el flujo autorizado; esta revisión no los modifica.
+
+- [x] Confirmar variables presentes en el `.env` real sin revelar valores.
+- [x] Confirmar permisos, propietarios y existencia de persistencia y configuración OJS.
+- [x] Confirmar redes e imágenes locales disponibles.
+- [x] Confirmar ausencia de contenedores OJS/MariaDB persistentes.
+- [x] Contrastar Compose TEST, `.env.example` y generador versionados con el estado real.
+- [ ] Reconciliar y versionar Compose, ejemplo de entorno y generador.
+- [ ] Repetir validación estática de Compose sin exponer secretos.
+- [ ] Obtener autorización independiente antes de iniciar MariaDB u OJS.
