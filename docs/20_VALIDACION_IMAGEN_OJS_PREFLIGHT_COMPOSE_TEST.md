@@ -1153,3 +1153,49 @@ La falta de resolución observada previamente con los resolvers `132.248.10.2` y
 - Una vez resuelto el hostname desde el entorno interno, corregir el `server_name` del vhost TEST para que coincida con `xitle.test.encit.unam.mx`, mediante cambio aprobado y validación posterior.
 
 La consulta DNS fue de sólo lectura. No se modificaron OPNsense, DNS, archivos del host, Docker, Nginx, firewall, certificados ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
+
+
+## 42. Corrección del DNS del host TEST y del proxy Docker (30-nov-2026)
+
+Se corrigió la resolución DNS privada del host `pruebas` y del contenedor proxy compartido, manteniendo DEV y TEST dentro de la red interna. El cambio se realizó después de confirmar directamente contra OPNsense `10.129.100.1` que los Host Overrides de `xitle.dev.encit.unam.mx` y `xitle.test.encit.unam.mx` responden autoritativamente con `10.129.100.2` (sección 41).
+
+### Diagnóstico confirmado
+
+- La interfaz `eno1` de `pruebas` tiene `10.129.100.2/28` y gateway `10.129.100.1`; la administra `ifupdown` mediante `/etc/network/interfaces`.
+- `systemd-networkd` estaba activo, pero mostraba `eno1` como `unmanaged`; no había archivos de configuración de networkd para esa interfaz.
+- `resolvconf` y `systemd-resolved` no estaban instalados. Por ello, la directiva `dns-nameservers` de ifupdown no estaba generando el contenido efectivo de `/etc/resolv.conf`.
+- El archivo regular `/etc/resolv.conf` contenía los DNS institucionales `132.248.10.2` y `132.248.204.1`, que no resuelven los Host Overrides privados.
+- El proxy `encit-control-platform-proxy-1` utilizaba el resolver Docker `127.0.0.11`, pero sus servidores de reenvío heredados eran los dos DNS institucionales. El servicio pertenece al proyecto Compose `encit-control-platform`, definido en `/srv/encit/platform/control/docker-compose.yml`.
+
+### Cambios aplicados en TEST
+
+1. Se respaldó `/etc/resolv.conf` como `/etc/resolv.conf.bak-20261130-173547`.
+2. Se sustituyó el contenido efectivo de `/etc/resolv.conf` para declarar únicamente `nameserver 10.129.100.1`.
+3. Se actualizó la directiva `dns-nameservers` de `/etc/network/interfaces` para declarar únicamente `10.129.100.1`. No se cambió la dirección IP, la máscara, el gateway ni se reinició la interfaz.
+4. Se respaldó el Compose como `/srv/encit/platform/control/docker-compose.yml.bak-20261130-173925`.
+5. Se añadió `dns: [10.129.100.1]` al servicio `proxy` del Compose. No se modificó `daemon.json`, que no existe en el host.
+6. `docker compose config -q` terminó correctamente.
+7. Se recreó exclusivamente el servicio `proxy` con `docker compose up -d --no-deps --force-recreate proxy`. No se recrearon Gitea, Jenkins, Mailpit, sus bases de datos ni Docker Engine.
+
+### Validaciones posteriores
+
+- Desde el host `pruebas`, `getent ahostsv4` resolvió `xitle.dev.encit.unam.mx` y `xitle.test.encit.unam.mx` a `10.129.100.2`.
+- El `/etc/resolv.conf` del proxy conserva `nameserver 127.0.0.11`; Docker reporta como único servidor de reenvío `10.129.100.1`.
+- Desde el contenedor proxy, `getent ahostsv4` resolvió ambos nombres internos a `10.129.100.2`.
+- `nginx -t` dentro del proxy reportó que la sintaxis es correcta y que la prueba de configuración fue exitosa.
+- El contenedor proxy quedó en estado `Up` y conserva las publicaciones TCP 80 y 443.
+
+### Alcance, límites y siguientes pasos
+
+La resolución privada desde el host y el proxy queda validada. La recreación del proxy produjo una interrupción breve potencial de los accesos web publicados; el resultado posterior muestra el contenedor activo. No se reinició Docker Engine ni se modificaron los otros servicios del proyecto.
+
+No se modificaron OPNsense, reglas de firewall, certificados, configuración OJS ni producción. No se inició OJS/MariaDB. La corrección del DNS no cambia la política de aislamiento: DEV y TEST continúan destinados exclusivamente a las redes internas autorizadas, sin publicación DNS pública ni exposición desde Internet.
+
+Queda pendiente, con la autorización operativa correspondiente, alinear ambos bloques `server_name` del vhost TEST con `xitle.test.encit.unam.mx`, conservando el alias upstream `revista-test-web`; después validar `nginx -t`, recarga controlada y HTTPS interno. La resolución DNS correcta por sí sola no valida todavía el recorrido HTTPS extremo a extremo.
+
+- [x] Identificar ifupdown como gestor efectivo de `eno1` y diagnosticar la ausencia de integración resolvconf.
+- [x] Configurar el DNS privado OPNsense como DNS efectivo y persistente declarado para el host TEST.
+- [x] Declarar el DNS privado explícitamente en el servicio proxy del Compose.
+- [x] Validar la sintaxis del Compose, la resolución desde host y proxy, y `nginx -t`.
+- [x] Recrear únicamente el proxy y comprobar su estado posterior.
+- [ ] Alinear el hostname del vhost TEST y validar HTTPS interno extremo a extremo.
