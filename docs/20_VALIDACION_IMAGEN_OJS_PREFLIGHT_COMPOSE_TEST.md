@@ -783,5 +783,33 @@ No se inició ni recreó ningún servicio OJS o MariaDB. No se creó ni ejecutó
 - [x] Crear `ojs_internal` como red bridge interna.
 - [x] Conectar Mailpit a `ojs_internal` conservando `encit_control_edge`.
 - [x] Verificar ambas conexiones, alias DNS y estado del contenedor.
-- [ ] Validar resolución DNS y conexión TCP/SMTP desde los futuros servicios OJS.
+- [x] Validar resolución DNS y conexión TCP/SMTP desde la imagen OJS mediante un contenedor efímero.
+- [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
+
+
+## 30. Validación DNS y SMTP desde la imagen OJS (30-nov-2026)
+
+Con la red `ojs_internal` creada y Mailpit conectado a ella, se ejecutó una prueba desde un contenedor efímero basado en la imagen OJS local. La prueba no requirió iniciar los servicios persistentes de la aplicación.
+
+### Resultados
+
+- La precondición confirmó `ojs_internal` con `Internal=true`.
+- La resolución DNS del nombre `mailpit` fue correcta y devolvió `172.22.0.2`, dirección de Mailpit en `ojs_internal`.
+- La conexión TCP al puerto SMTP `1025` se estableció correctamente.
+- Mailpit respondió con el saludo SMTP `220`.
+- El comando `EHLO` fue aceptado y recibió la respuesta `250`.
+
+**Resultado:** resolución DNS, conectividad TCP y diálogo SMTP inicial desde la imagen OJS validados. Esto acredita la comunicación con Mailpit en el entorno de prueba; no equivale a validar el envío de un mensaje completo desde OJS ni la entrega/visualización de correo en una sesión de usuario.
+
+### Estado operativo y límites
+
+La consulta de contenedores OJS persistentes reportó únicamente los encabezados `NAMES` y `STATUS`, sin filas. Por tanto, no había contenedores OJS persistentes en ejecución en esa consulta. La prueba de conectividad se realizó con un contenedor efímero y no dejó servicios OJS/MariaDB persistentes iniciados.
+
+No se ejecutó Compose para levantar el stack, no se habilitaron worker/scheduler, no se modificó el proxy y no se realizaron cambios en PROD. La validación está limitada a DNS, TCP y el diálogo SMTP `EHLO`; quedan pendientes la validación estática final de Compose y la autorización independiente para iniciar servicios.
+
+- [x] Confirmar `ojs_internal` con `Internal=true`.
+- [x] Validar resolución DNS de `mailpit` desde la imagen OJS.
+- [x] Validar conexión TCP al puerto SMTP y saludo `220`.
+- [x] Validar aceptación de `EHLO` con respuesta `250`.
+- [x] Confirmar que la prueba no dejó contenedores OJS persistentes en ejecución.
 - [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
