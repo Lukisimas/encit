@@ -1259,3 +1259,65 @@ No se inició ningún contenedor OJS/MariaDB ni se modificaron certificados, CA,
 - [x] Validar hostname `xitle.test.encit.unam.mx` durante el handshake TLS.
 - [x] Confirmar HTTPS con `curl` y verificación TLS activa (`TLS_VERIFY=0`).
 - [ ] Validar respuesta funcional de OJS a través del proxy, tras autorización expresa para iniciar los servicios.
+
+
+## 45. Inicio de MariaDB y OJS y validación funcional del proxy TEST (30-nov-2026)
+
+Con autorización expresa se inició el stack OJS TEST desde `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml` en el host `pruebas`. Antes del arranque se verificaron la identidad del host, los archivos requeridos, sus permisos, las redes Docker y el estado del proxy compartido. La validación `docker compose config -q` terminó correctamente.
+
+### Archivos y permisos observados
+
+| Archivo | Propietario:grupo | Modo |
+|---|---|---:|
+| `deploy/testing/compose.yaml` | `root:root` | `0640` |
+| `deploy/testing/.env` | `root:root` | `0600` |
+| Persistencia `config/config.inc.php` | `www-data:www-data` | `0640` |
+
+No se mostraron ni incorporaron valores del archivo `.env` o de `config.inc.php` a la documentación.
+
+### Inicio y estado de los servicios
+
+Se ejecutó `docker compose up -d db web`. Ambos servicios iniciaron correctamente:
+
+- `encit-revista-test-db-1`: MariaDB `11.8.9`, imagen fijada por digest `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`; estado `Up (healthy)`.
+- `encit-revista-test-web-1`: imagen local `encit/revista:ojs-3.5.0-6-test`; estado `Up`.
+- El proxy compartido `encit-control-platform-proxy-1` permaneció `Up`.
+- La red `ojs_internal` conserva `Internal=true`; `encit_control_edge` utiliza el driver `bridge`.
+
+Apache reportó `resuming normal operations`. MariaDB reportó `ready for connections`. Durante el inicio, el intento de usar `io_uring` devolvió `EPERM`; MariaDB continuó mediante `libaio` y alcanzó el estado saludable. La advertencia no impidió el arranque.
+
+### Validación de conexión y recorrido HTTP/HTTPS
+
+Desde el contenedor web se ejecutó una conexión PHP mysqli usando los parámetros de configuración existentes, sin imprimir credenciales. La consulta de versión y base de datos devolvió:
+
+- Conexión: correcta.
+- Servidor: `11.8.9-MariaDB-ubu2404`.
+- Base de datos: `ojs`.
+
+A través del proxy y con la CA raíz interna ENCiT configurada explícitamente en `curl --cacert`, se obtuvieron estos resultados:
+
+| Prueba | Resultado |
+|---|---|
+| HTTPS `https://xitle.test.encit.unam.mx/` | `HTTP=302` |
+| Verificación TLS de curl | `TLS_VERIFY=0` |
+| Destino del 302 | `http://xitle.test.encit.unam.mx/index.php/index/en/install` |
+| HTTP en puerto 80 | `HTTP=301` hacia `https://xitle.test.encit.unam.mx/` |
+
+El 302 demuestra que el proxy alcanza OJS y que la aplicación presenta su ruta de instalación. El resultado `TLS_VERIFY=0`, junto con la validación de CA y hostname documentada en la sección 44, confirma que la petición HTTPS no omitió la verificación del certificado.
+
+### Estado, alcance y siguientes pasos
+
+**Resultado:** MariaDB y OJS están iniciados en TEST; la conexión PHP–MariaDB y el recorrido proxy–OJS están comprobados. El instalador de OJS es accesible en el hostname interno canónico `xitle.test.encit.unam.mx`.
+
+Esto no significa que OJS esté instalado. La configuración conserva `installed=Off`; no se completó el asistente, no se creó una cuenta administradora, no se ejecutaron migraciones ni se habilitaron tareas programadas. DEV/TEST siguen siendo entornos internos, sin publicación DNS pública ni exposición deliberada desde Internet. No se inició ni modificó ningún servicio de PROD.
+
+- [x] Validar identidad del host, archivos, permisos, redes y proxy antes del inicio.
+- [x] Validar estáticamente el manifiesto Compose TEST.
+- [x] Iniciar MariaDB y OJS con autorización expresa.
+- [x] Confirmar MariaDB saludable y Apache activo.
+- [x] Confirmar conexión PHP mysqli a la base `ojs`.
+- [x] Confirmar redirección HTTP a HTTPS.
+- [x] Confirmar HTTPS con verificación de CA/hostname activa y respuesta 302 hacia el instalador.
+- [ ] Completar el asistente de instalación OJS en TEST cuando se autorice.
+- [ ] Validar persistencia de datos y archivos tras reinicio controlado de los servicios.
+- [ ] Mantener PROD sin cambios hasta contar con autorización y un plan de despliegue independiente.
