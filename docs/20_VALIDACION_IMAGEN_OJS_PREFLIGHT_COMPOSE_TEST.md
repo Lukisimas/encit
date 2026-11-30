@@ -1056,7 +1056,7 @@ No se modificaron DNS, Nginx, certificados ni servicios. No se recargó Nginx, n
 - [x] Consultar resolución IPv4 de ambos hostnames desde el contenedor proxy.
 - [x] Buscar referencias de ambos hostnames y del alias upstream en `/etc/nginx` y `nginx -T`.
 - [ ] Comprobar configuración y resolución DNS desde el host TEST y distinguirla de la resolución dentro de Docker.
-- [ ] Confirmar con DNS institucional qué registros deben existir y a qué dirección deben apuntar.
+- [ ] Confirmar el mecanismo de resolución DNS exclusivamente interno y los registros privados previstos; no solicitar publicación DNS pública.
 - [ ] Sólo después de validar DNS, aprobar y aplicar la alineación de `server_name`.
 
 
@@ -1073,10 +1073,25 @@ Se comparó la resolución IPv4 desde el host `pruebas` y la configuración DNS 
 
 ### Interpretación y límites
 
-La falta de resolución se reproduce en el propio host, por lo que no es un problema exclusivo del resolver interno de Docker. Aún no se conoce si los servidores DNS responden con NXDOMAIN, si existe un fallo de consulta/alcance o si los registros no están publicados en esos resolvers. No se deben cambiar los `server_name` ni recargar Nginx hasta determinar el resultado de consultas directas a ambos resolvers y confirmar con DGTIC los registros esperados.
+La falta de resolución se reproduce en el propio host, por lo que no es un problema exclusivo del resolver interno de Docker. Aún no se conoce si los servidores DNS responden con NXDOMAIN, si existe un fallo de consulta/alcance o si los registros no están publicados en esos resolvers. No se deben cambiar los `server_name` ni recargar Nginx hasta determinar el resultado de consultas directas a ambos resolvers y confirmar el mecanismo de resolución privada previsto. Esta validación no implica solicitar ni habilitar registros DNS públicos.
 
 No se modificaron DNS, Nginx, certificados ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
 
 - [x] Comparar resolución desde host y contenedor.
 - [ ] Consultar directamente ambos resolvers institucionales y distinguir NXDOMAIN de timeout/error.
-- [ ] Confirmar con DGTIC los registros DNS previstos para el hostname canónico de TEST.
+- [ ] Confirmar con los responsables del DNS institucional el mecanismo de resolución privada previsto para TEST, sin publicar registros en DNS público.
+
+
+## 39. Aclaración del alcance de red y DNS de TEST (30-nov-2026)
+
+Se ratifica el diseño de seguridad del entorno: **TEST es exclusivamente interno y no debe ser accesible desde Internet**. El hostname `xitle.test.encit.unam.mx` es un nombre de uso interno; su resolución debe realizarse mediante el mecanismo DNS privado/institucional definido para las redes autorizadas. No se debe solicitar su publicación en DNS público ni crear una exposición externa para resolver la discrepancia detectada.
+
+La falta de resolución observada desde `pruebas` usando los resolvers configurados (`132.248.10.2` y `132.248.204.1`) sólo demuestra que esos resolvers, consultados desde ese host en esa prueba, no proporcionaron una respuesta IPv4 utilizable. No demuestra que el nombre deba publicarse públicamente ni que la política de acceso interno deba cambiarse.
+
+El siguiente diagnóstico debe identificar cuál es el mecanismo interno previsto (por ejemplo, zona privada institucional, DNS interno específico o resolución administrada en la red autorizada) y comprobar la resolución desde un cliente perteneciente a esa red. La publicación pública, el acceso desde Internet y cualquier apertura de firewall quedan fuera del alcance y contradicen el diseño de TEST.
+
+No se modificaron DNS, Nginx, firewall, certificados ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
+
+- [x] Ratificar que TEST debe permanecer interno y no publicarse en DNS público.
+- [ ] Identificar el mecanismo DNS privado/institucional y el resolver que debe utilizar la red autorizada.
+- [ ] Validar la resolución interna y el acceso restringido antes de modificar el enrutamiento Nginx.
