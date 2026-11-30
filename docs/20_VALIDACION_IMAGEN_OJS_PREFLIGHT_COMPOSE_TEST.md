@@ -857,3 +857,35 @@ Antes de una futura validación estática deben actualizarse coordinadamente los
 - [ ] Reconciliar y versionar Compose, ejemplo de entorno y generador.
 - [ ] Repetir validación estática de Compose sin exponer secretos.
 - [ ] Obtener autorización independiente antes de iniciar MariaDB u OJS.
+
+## 32. Intento de preparación de Compose TEST detenido en precondiciones (30-nov-2026)
+
+Se intentó preparar un manifiesto Compose exclusivo para TEST en el checkout local Gitea `encit/revista`, rama `feature/ojs-3.5-dockerfile`, HEAD `c8ffebca36e8f62315630a8014d3ecf4e6f033bea`. El bloque de preparación terminó inmediatamente después de imprimir el encabezado `========== PRECONDICIONES ==========` y devolvió el control al prompt del usuario `administrador@pruebas`. No se obtuvo un mensaje de error que identifique cuál comprobación produjo la salida; por tanto, la causa exacta permanece sin determinar.
+
+### Estado posterior comprobado
+
+Una inspección posterior de sólo lectura confirmó:
+
+- El checkout permaneció en `feature/ojs-3.5-dockerfile`, con el mismo HEAD `c8ffebc` y sin cambios rastreados; `deploy/` continuó sin seguimiento.
+- `deploy/testing/compose.yaml` no existe.
+- Las variables `MARIADB_DATA_DIR` y `OJS_CACHE_DIR` no se añadieron ni al `.env` privado ni a `.env.example`.
+- El archivo privado `deploy/testing/.env` conservó propietario `root:root`, modo `0600` y tamaño 535 bytes. Sus valores no se mostraron ni se incorporaron a Git.
+- Los cinco directorios persistentes TEST (`mariadb`, `config`, `files`, `public` y `cache`) existen.
+- Las redes Docker `ojs_internal` y `encit_control_edge` existen.
+- Las imágenes locales OJS `encit/revista:ojs-3.5.0-6-test` y MariaDB 11.8.9 están disponibles con los IDs previamente registrados.
+- Docker Engine y cliente reportaron versión `29.7.2).
+
+### Resultado y límites
+
+**No se creó ni publicó `compose.yaml`, no se modificaron los archivos de entorno y no se ejecutó `docker compose config`.** Tampoco se ejecutaron `pull`, `create`, `up` ni `start`; no se inició ningún contenedor OJS/MariaDB y no se modificó PROD.
+
+La disponibilidad de directorios, redes e imágenes quedó comprobada por separado, pero no permite identificar retrospectivamente cuál precondición del bloque anterior provocó su terminación. El diseño de Compose propuesto (servicios iniciales `db` y `web`, redes externas existentes y configuración OJS montada en sólo lectura) sigue siendo una propuesta, no un artefacto creado ni validado.
+
+- [x] Reinspeccionar rama, HEAD y estado Git después del intento.
+- [x] Confirmar que no se creó `compose.yaml` ni se añadieron variables.
+- [x] Confirmar que el `.env` privado conserva propietario y modo, sin revelar su contenido.
+- [x] Verificar por separado directorios, redes e imágenes locales.
+- [ ] Identificar la precondición exacta que detuvo el bloque, con una comprobación aislada.
+- [ ] Preparar Compose TEST y sus variables sólo después de resolver la precondición.
+- [ ] Ejecutar validación estática de Compose sin mostrar secretos.
+- [ ] Obtener autorización independiente antes de iniciar servicios.
