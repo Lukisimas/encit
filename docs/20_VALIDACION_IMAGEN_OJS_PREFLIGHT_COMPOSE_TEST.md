@@ -1033,3 +1033,28 @@ No se modificaron Nginx, DNS, certificados, configuración OJS ni servicios. No 
 - [x] Determinar que no se requiere sustituir el certificado para el hostname canónico.
 - [ ] Aprobar y aplicar la alineación de `server_name` en ambos bloques Nginx.
 - [ ] Validar DNS interno, `nginx -t`, recarga controlada y HTTPS extremo a extremo con autorización expresa.
+
+
+## 37. Preflight DNS y referencias del hostname de Revista TEST (30-nov-2026)
+
+Se ejecutó una inspección de sólo lectura desde el contenedor `encit-control-platform-proxy-1`. Se consultó la resolución IPv4 de los dos nombres y se buscaron referencias en `/etc/nginx` y en el volcado efectivo `nginx -T`.
+
+### Resultados observados
+
+- La consulta de `xitle.test.encit.unam.mx` desde el contenedor no obtuvo resolución IPv4.
+- La consulta de `revista.test.encit.unam.mx` tampoco obtuvo resolución IPv4.
+- En los archivos de `/etc/nginx`, las únicas referencias encontradas a esos hostnames corresponden a las dos directivas `server_name revista.test.encit.unam.mx` del vhost `/etc/nginx/conf.d/revista.test.encit.unam.mx.conf`.
+- El alias upstream `revista-test-web` aparece en ese mismo vhost.
+- El volcado efectivo `nginx -T` confirma la carga del vhost y no muestra referencias a `xitle.test.encit.unam.mx`.
+
+### Interpretación y límites
+
+El preflight no permite concluir todavía si faltan registros DNS institucionales o si existe un problema en la resolución/reenvío DNS del contenedor Docker. Las consultas se realizaron desde el contenedor proxy, no directamente contra los servidores DNS institucionales. Por tanto, no se considera validada la resolución del hostname canónico ni del nombre heredado.
+
+No se modificaron DNS, Nginx, certificados ni servicios. No se recargó Nginx, no se inició OJS/MariaDB y no se modificó PROD.
+
+- [x] Consultar resolución IPv4 de ambos hostnames desde el contenedor proxy.
+- [x] Buscar referencias de ambos hostnames y del alias upstream en `/etc/nginx` y `nginx -T`.
+- [ ] Comprobar configuración y resolución DNS desde el host TEST y distinguirla de la resolución dentro de Docker.
+- [ ] Confirmar con DNS institucional qué registros deben existir y a qué dirección deben apuntar.
+- [ ] Sólo después de validar DNS, aprobar y aplicar la alineación de `server_name`.
