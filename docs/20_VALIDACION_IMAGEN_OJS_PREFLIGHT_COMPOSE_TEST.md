@@ -1233,3 +1233,29 @@ No se inició OJS ni MariaDB. No se modificaron DNS, firewall, certificados, red
 - [x] Confirmar que el vhost HTTPS responde y que el proxy permanece activo.
 - [ ] Validar cadena de confianza y hostname del certificado sin desactivar la verificación TLS.
 - [ ] Validar proxy → OJS con OJS/MariaDB iniciados mediante autorización expresa.
+
+
+## 44. Verificación de confianza TLS para el hostname canónico TEST (30-nov-2026)
+
+Después de alinear el vhost Nginx con `xitle.test.encit.unam.mx` (sección 43), se verificó el certificado presentado por el proxy desde el propio host TEST, usando la CA raíz interna ENCiT y sin desactivar la verificación TLS.
+
+### Pruebas realizadas
+
+- Almacén CA utilizado: `/usr/local/share/ca-certificates/encit-internal-root-ca.crt`.
+- `openssl s_client` se conectó a `127.0.0.1:443`, envió SNI `xitle.test.encit.unam.mx`, verificó la cadena con `-CAfile`, comprobó el nombre con `-verify_hostname` y exigió el resultado mediante `-verify_return_error`.
+- Resultado: `Verification: OK` y `Verify return code: 0 (ok)`.
+- `curl` realizó una petición HTTPS con `--cacert` y resolución forzada del hostname a `127.0.0.1`, sin usar `-k`.
+- Resultado: `HTTP=502 TLS_VERIFY=0`.
+
+### Interpretación y alcance
+
+La verificación criptográfica de la cadena de confianza y la correspondencia del hostname fueron satisfactorias. El código HTTP 502 indica que Nginx no pudo obtener respuesta del upstream OJS, que permanece intencionalmente sin iniciar; no invalida la negociación TLS.
+
+Con las secciones 42–44 quedan comprobados el DNS privado desde host y proxy, la selección del vhost, la redirección HTTP a HTTPS y la confianza TLS para el hostname canónico. Sigue pendiente la prueba funcional de proxy hacia OJS cuando se autorice iniciar OJS y MariaDB.
+
+No se inició ningún contenedor OJS/MariaDB ni se modificaron certificados, CA, firewall, DNS, producción o los demás servicios.
+
+- [x] Validar cadena de confianza con la CA raíz interna ENCiT.
+- [x] Validar hostname `xitle.test.encit.unam.mx` durante el handshake TLS.
+- [x] Confirmar HTTPS con `curl` y verificación TLS activa (`TLS_VERIFY=0`).
+- [ ] Validar respuesta funcional de OJS a través del proxy, tras autorización expresa para iniciar los servicios.
