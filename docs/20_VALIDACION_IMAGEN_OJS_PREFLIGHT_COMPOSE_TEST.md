@@ -748,3 +748,40 @@ La generación y validación de la configuración persistente quedaron completad
 - [x] Verificar propietario, modo, lectura por `www-data`, directivas, secretos y ausencia de temporales.
 - [ ] Resolver y validar la conectividad SMTP de worker/scheduler con Mailpit dentro del diseño de redes antes de Compose.
 - [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
+
+## 29. Red interna OJS TEST y conectividad SMTP con Mailpit (30-nov-2026)
+
+Se creó en el host TEST `pruebas` la red Docker dedicada `ojs_internal` y se conectó a ella el contenedor Mailpit existente, sin recrearlo ni reiniciarlo.
+
+### Estado previo observado
+
+La inspección de sólo lectura mostró que:
+
+- `encit_control_edge` era la única red conectada a `encit-control-platform-mailpit-1`.
+- Mailpit estaba en ejecución con la imagen `axllent/mailpit:v1.30.6`.
+- La red `ojs_internal` todavía no existía.
+
+### Cambio aplicado y validación
+
+Se creó `ojs_internal` con driver `bridge` y la opción `--internal`. La inspección posterior confirmó `Internal=true`.
+
+Se conectó el contenedor Mailpit a esa red con el alias DNS `mailpit`. La validación reportada por el administrador confirmó:
+
+- En `encit_control_edge`: IP `172.18.0.2`; alias de servicio `mailpit` conservado.
+- En `ojs_internal`: IP `172.22.0.2`; alias `mailpit`.
+- Estado del contenedor: `running`; imagen sin cambios.
+
+El cambio permite que los servicios OJS conectados a `ojs_internal` resuelvan `mailpit` y utilicen el SMTP de Mailpit en el puerto TCP `1025`, sin conectarse directamente a la red perimetral.
+
+### Consideraciones de aislamiento y límites
+
+Mailpit quedó conectado simultáneamente a `encit_control_edge` y `ojs_internal`, por lo que es un servicio con dos interfaces de red y constituye un punto de enlace entre ambas redes. La opción `Internal=true` restringe la conectividad externa directa de los contenedores conectados a `ojs_internal`, pero no convierte a Mailpit en un filtro de tráfico entre redes.
+
+No se inició ni recreó ningún servicio OJS o MariaDB. No se creó ni ejecutó Compose, no se probó todavía una sesión SMTP desde un contenedor OJS y no se habilitaron worker/scheduler. PROD no fue modificado.
+
+- [x] Inspeccionar las redes Docker y la conectividad inicial de Mailpit.
+- [x] Crear `ojs_internal` como red bridge interna.
+- [x] Conectar Mailpit a `ojs_internal` conservando `encit_control_edge`.
+- [x] Verificar ambas conexiones, alias DNS y estado del contenedor.
+- [ ] Validar resolución DNS y conexión TCP/SMTP desde los futuros servicios OJS.
+- [ ] Validar Compose y obtener autorización independiente antes de iniciar servicios.
