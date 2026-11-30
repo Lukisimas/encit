@@ -968,3 +968,41 @@ Pendiente antes de autorizar el despliegue de TEST:
 - [x] Comparar configuración OJS con variables Compose sin mostrar secretos.
 - [ ] Confirmar la configuración efectiva del proxy Nginx.
 - [ ] Ejecutar pruebas de integración TEST sólo con autorización explícita.
+
+
+## 35. Inspección del vhost efectivo Nginx TEST: discrepancia de hostname (30-nov-2026)
+
+Se completó la inspección de sólo lectura del volcado efectivo de Nginx dentro del contenedor `encit-control-platform-proxy-1`. La prueba `nginx -t` reportó que la sintaxis es correcta y que la configuración puede cargarse. El volcado `nginx -T` identificó explícitamente el archivo `/etc/nginx/conf.d/revista.test.encit.unam.mx.conf`.
+
+### Configuración observada
+
+- Los bloques HTTP (puerto 80) y HTTPS (puerto 443) declaran `server_name revista.test.encit.unam.mx`.
+- El bloque HTTP redirige a HTTPS conservando `$host` y `$request_uri`.
+- El bloque HTTPS utiliza `/etc/nginx/certs/wildcard-test.crt` y su clave correspondiente.
+- El upstream se define como `http://revista-test-web:80`, coherente con el alias de red configurado para el servicio web OJS.
+- Se reenvían los encabezados `Host`, `X-Real-IP`, `X-Forwarded-For` y `X-Forwarded-Proto: https`; también se configuran los encabezados de Upgrade/Connection.
+- El resolver configurado es `127.0.0.11`.
+
+### Discrepancia confirmada
+
+La configuración OJS TEST inspeccionada en la sección 34 utiliza `https://xitle.test.encit.unam.mx` como `base_url` y `xitle.test.encit.unam.mx` en `allowed_hosts`. En cambio, el vhost efectivo de Nginx sólo declara `revista.test.encit.unam.mx` en ambos bloques.
+
+**Resultado: el upstream y los encabezados de proxy son coherentes, pero el hostname público no coincide entre OJS y Nginx.** Por ello no se considera validado el recorrido HTTPS hacia OJS para `xitle.test.encit.unam.mx`. Una petición con ese hostname no coincide con el `server_name` de este vhost y puede ser atendida por el servidor virtual por defecto u otro bloque, según la configuración restante.
+
+La salida confirma el nombre del archivo de certificado configurado, pero no muestra su Subject ni SAN; por tanto, no se afirma que el certificado cubra `xitle.test.encit.unam.mx`. Esa cobertura debe comprobarse antes de corregir o habilitar el hostname. Tampoco se realizó una petición HTTP/HTTPS de extremo a extremo.
+
+### Acciones pendientes y límites
+
+- Revisar el certificado `wildcard-test.crt` y confirmar mediante sus SAN que cubre `xitle.test.encit.unam.mx`.
+- Acordar el hostname canónico de TEST y alinear el `server_name` de Nginx, DNS/certificado y configuración OJS. No cambiarlo todavía sin revisar el alcance de otros vhosts y nombres heredados.
+- Después de cualquier cambio autorizado, validar `nginx -t`, recarga controlada y respuesta HTTPS con el hostname correcto.
+- Ejecutar una prueba HTTP de extremo a extremo hacia OJS únicamente cuando los servicios estén autorizados e iniciados.
+
+La inspección reportada no modificó archivos, certificados, DNS ni servicios. No se inició OJS ni MariaDB y no se modificó PROD.
+
+- [x] Confirmar que Nginx carga el archivo de vhost TEST y que `nginx -t` es correcto.
+- [x] Confirmar el upstream `revista-test-web:80` y los encabezados de proxy.
+- [x] Confirmar la discrepancia entre `revista.test.encit.unam.mx` y `xitle.test.encit.unam.mx`.
+- [ ] Verificar los SAN del certificado TLS.
+- [ ] Alinear hostname, vhost, certificado y configuración OJS mediante un cambio aprobado.
+- [ ] Validar HTTPS y el recorrido proxy → OJS en ejecución con autorización expresa.
