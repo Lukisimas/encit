@@ -1058,3 +1058,25 @@ No se modificaron DNS, Nginx, certificados ni servicios. No se recargó Nginx, n
 - [ ] Comprobar configuración y resolución DNS desde el host TEST y distinguirla de la resolución dentro de Docker.
 - [ ] Confirmar con DNS institucional qué registros deben existir y a qué dirección deben apuntar.
 - [ ] Sólo después de validar DNS, aprobar y aplicar la alineación de `server_name`.
+
+
+## 38. Comparación de resolución DNS entre host TEST y contenedor proxy (30-nov-2026)
+
+Se comparó la resolución IPv4 desde el host `pruebas` y la configuración DNS del contenedor `encit-control-platform-proxy-1`.
+
+### Resultados observados
+
+- El host TEST tiene configurados como resolvers `132.248.10.2` y `132.248.204.1` en `/etc/resolv.conf`.
+- `resolvectl` no está disponible en el host.
+- Desde el host, `getent ahostsv4` no obtuvo resolución para `xitle.test.encit.unam.mx` ni para `revista.test.encit.unam.mx`.
+- El contenedor proxy utiliza el resolver interno de Docker `127.0.0.11`, que reenvía consultas a los resolvers del host `132.248.10.2` y `132.248.204.1`.
+
+### Interpretación y límites
+
+La falta de resolución se reproduce en el propio host, por lo que no es un problema exclusivo del resolver interno de Docker. Aún no se conoce si los servidores DNS responden con NXDOMAIN, si existe un fallo de consulta/alcance o si los registros no están publicados en esos resolvers. No se deben cambiar los `server_name` ni recargar Nginx hasta determinar el resultado de consultas directas a ambos resolvers y confirmar con DGTIC los registros esperados.
+
+No se modificaron DNS, Nginx, certificados ni servicios. No se inició OJS/MariaDB y no se modificó PROD.
+
+- [x] Comparar resolución desde host y contenedor.
+- [ ] Consultar directamente ambos resolvers institucionales y distinguir NXDOMAIN de timeout/error.
+- [ ] Confirmar con DGTIC los registros DNS previstos para el hostname canónico de TEST.
