@@ -933,3 +933,38 @@ Pendiente antes de desplegar TEST:
 - [x] Confirmar que no se iniciaron contenedores ni se descargaron imágenes.
 - [ ] Revisar el contenido íntegro del Compose y su coherencia con OJS 3.5.0-6.
 - [ ] Probar TEST con autorización explícita.
+
+## 34. Revisión de coherencia Compose y OJS 3.5.0-6 (30-nov-2026)
+
+Se realizó una revisión estática del manifiesto local `deploy/testing/compose.yaml`, del Dockerfile de la imagen `encit/revista:ojs-3.5.0-6-test`, de los valores no secretos de `config.inc.php`, de la imagen local y de la configuración efectiva de Nginx.
+
+### Resultados confirmados
+
+- La imagen local reportó las extensiones PHP `mbstring`, `xml`, `intl`, `mysqli`, `pdo_mysql`, `gd` y `zip`. Por tanto, la sospecha inicial de ausencia de `mbstring` no se confirmó y no justifica modificar el Dockerfile.
+- La configuración OJS y el Compose coinciden en el hostname de base de datos (`db`), nombre de base de datos, usuario y contraseña; la comparación se hizo sin imprimir los valores de credenciales.
+- `files_dir=/var/ojs-files` coincide con el volumen privado del servicio web.
+- `public_files_dir=public` coincide con el volumen montado en `/var/www/html/public`.
+- SMTP está configurado hacia `mailpit:1025`, coherente con el alias previamente comprobado en `ojs_internal`.
+- La URL base es `https://xitle.test.encit.unam.mx`; `force_ssl` en la sección de seguridad y `trust_x_forwarded_for` aparecen habilitados.
+- La inspección de la imagen reportó usuario por defecto vacío (Apache/PHP conserva su configuración de ejecución), `WorkingDir=/var/www/html`, puerto expuesto 80 y comando `apache2-foreground`. No hay volúmenes declarados en la imagen que entren en conflicto con los montajes Compose.
+- El servicio web depende de que MariaDB esté saludable; MariaDB sólo pertenece a `ojs_internal`, mientras que el servicio web se conecta también a `encit_control_edge`.
+
+### Punto pendiente: Nginx / proxy
+
+El diagnóstico automatizado ejecutó `nginx -T`, pero no localizó un bloque que coincidiera con el hostname TEST mediante el patrón usado. Esto **no demuestra que el vhost esté ausente**: se requiere inspeccionar el volcado completo o buscar el hostname, el alias upstream `revista-test-web` y los encabezados `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` en la configuración efectiva. No se da por validado el recorrido proxy → OJS hasta completar esa inspección.
+
+### Alcance y decisión
+
+La revisión confirma la coherencia de las conexiones, rutas, credenciales (por comparación booleana), SMTP y extensiones PHP observadas en la imagen. No es una prueba de arranque ni de funcionamiento de la aplicación. No se modificó el Dockerfile, Compose, `.env` ni la configuración OJS; no se iniciaron servicios OJS/MariaDB ni se modificó producción.
+
+Pendiente antes de autorizar el despliegue de TEST:
+- Inspeccionar el vhost efectivo de Nginx y confirmar el upstream `revista-test-web:80` y los encabezados de proxy.
+- Validar en ejecución los permisos de escritura de los montajes persistentes.
+- Probar inicialización/conexión real de MariaDB y el flujo HTTP de OJS, con autorización expresa.
+- Definir el procedimiento de respaldo y recuperación de la base de datos y archivos persistentes.
+
+- [x] Revisar íntegramente el Compose y contrastar rutas y servicios con OJS.
+- [x] Comprobar extensiones PHP relevantes en la imagen local.
+- [x] Comparar configuración OJS con variables Compose sin mostrar secretos.
+- [ ] Confirmar la configuración efectiva del proxy Nginx.
+- [ ] Ejecutar pruebas de integración TEST sólo con autorización explícita.
