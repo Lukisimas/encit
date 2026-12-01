@@ -48,6 +48,9 @@ repos/cursos/docs/CONTENIDO.md
 repos/cursos/docs/URLS.md
 repos/cursos/package.json
 repos/cursos/public/js/site.js
+repos/cursos/scripts/new-activity.sh
+repos/cursos/scripts/sync-programs.mjs
+repos/cursos/scripts/validate-content.mjs
 repos/cursos/src/components/CourseCard.astro
 repos/cursos/src/components/CourseHero.astro
 repos/cursos/src/components/CourseSlide.astro
@@ -125,6 +128,8 @@ repos/moodle/deploy/production/.env.example
 repos/moodle/deploy/production/docker-compose.yml
 repos/moodle/deploy/testing/.env.example
 repos/moodle/deploy/testing/docker-compose.yml
+repos/moodle/docs/OPERACION.md
+repos/moodle/docs/URLS.md
 repos/moodle/image/Dockerfile
 repos/moodle/image/apache.conf
 repos/moodle/image/php.ini
@@ -133,10 +138,11 @@ repos/moodle/scripts/first-install.sh
 repos/moodle/scripts/generate-config.sh
 repos/moodle/scripts/restore.sh
 repos/moodle/scripts/smoke-test.sh
-repos/moodle/scripts/upgrade-db.sh
+repos/moodle/scripts/upgrade.sh
 repos/revista/README.md
 repos/revista/ci/Jenkinsfile
 repos/revista/deploy/development/.env.example
+repos/revista/deploy/development/docker-compose.yml
 repos/revista/deploy/production/.env.example
 repos/revista/deploy/production/docker-compose.yml
 repos/revista/deploy/testing/.env.example
@@ -150,7 +156,6 @@ repos/revista/scripts/backup.sh
 repos/revista/scripts/deploy.sh
 repos/revista/scripts/generate-config.sh
 repos/revista/scripts/restore.sh
-repos/revista/scripts/smoke-test.sh
 repos/revista/scripts/upgrade-db.sh
 repos/siia/README.md
 repos/siia/app/.dockerignore
@@ -162,6 +167,7 @@ repos/siia/app/scaffold/app.py
 repos/siia/app/wsgi.py.example
 repos/siia/ci/Jenkinsfile
 repos/siia/deploy/development/.env.example
+repos/siia/deploy/development/docker-compose.yml
 repos/siia/deploy/production/.env.example
 repos/siia/deploy/production/docker-compose.yml
 repos/siia/deploy/testing/.env.example
@@ -173,6 +179,7 @@ repos/siia/migration/inventory-vm.sh
 repos/siia/scripts/backup.sh
 repos/siia/scripts/deploy.sh
 repos/siia/scripts/restore.sh
+repos/siia/scripts/smoke-test.sh
 repos/web-deploy/README.md
 repos/web-deploy/ci/Jenkinsfile.backend
 repos/web-deploy/ci/Jenkinsfile.deploy
@@ -191,6 +198,7 @@ repos/web-deploy/scripts/backup.sh
 repos/web-deploy/scripts/deploy.sh
 repos/web-deploy/scripts/inventory-current.sh
 repos/web-deploy/scripts/restore.sh
+repos/web-deploy/scripts/smoke-test.sh
 repos/web-deploy/source-reference/docker-compose.current.yaml
 tools/init-repos.sh
 tools/install-stack-layout.sh
