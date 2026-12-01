@@ -432,7 +432,7 @@ Se ejecutó `systemctl daemon-reload`. La validación de las unidades instaladas
 Con autorización expresa, el administrador ejecutó una sola vez `systemctl start encit-certbot-monitor.service`. Resultado reportado:
 
 - `systemctl start`: código 0.
-- Systemd: `Result=success`, `ExecMainCode=0`, `ExecMainStatus=0`, `ActiveState=inactive` al finalizar, consistente con un servicio `oneshot).
+- Systemd: `Result=success`, `ExecMainCode=0`, `ExecMainStatus=0`, `ActiveState=inactive` al finalizar, consistente con un servicio `oneshot`.
 - El timer de renovación fue detectado habilitado y activo, con próxima ejecución reportada para el 2-dic-2026 a las 03:38:17 CST.
 - El resultado persistente de `encit-certbot-renew.service` fue `success`.
 - El certificado en disco tenía más de 30 días de vigencia; expiración reportada: 1-mar-2027 18:39:13 GMT.
