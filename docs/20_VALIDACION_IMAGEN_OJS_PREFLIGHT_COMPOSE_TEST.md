@@ -1654,3 +1654,53 @@ Esta validación no incluye una carga documental ni una comprobación de persist
 - [x] Validar HTTPS HTTP 200 con verificación TLS correcta y HTTP 301 hacia HTTPS.
 - [ ] Realizar una carga controlada de documento y verificar su persistencia en `/srv/encit/data/revista/test/files`.
 - [ ] Publicar los cambios de Dockerfile/INI en el repositorio de aplicación Gitea mediante el flujo aprobado.
+
+
+### 45.8. Publicación de Dockerfile/INI y prueba de carga documental persistente (1-dic-2026)
+
+#### Publicación del repositorio de aplicación Gitea
+
+En el host TEST `pruebas`, checkout `/srv/encit/apps/revista/dev`, se verificaron antes de publicar la rama `feature/ojs-3.5-dockerfile`, HEAD `c8ffebca36e8f62315630a8014d3ec4f6e033bea` y el remoto Gitea `https://git.infra.encit.unam.mx/encit/revista.git`.
+
+Se preparó y revisó el staging, que contenía exclusivamente:
+- `Dockerfile`: regla Apache para interpretar `X-Forwarded-Proto: https` como HTTPS y copia del INI PHP a `/usr/local/etc/php/conf.d/zz-encit-ojs.ini`.
+- `docker/php/encit-ojs.ini`: límites `upload_max_filesize=64M`, `post_max_size=80M`, `memory_limit=256M`, `max_execution_time=120`, `max_input_time=120` y `max_file_uploads=20`.
+
+`git diff --cached --check` terminó sin errores. Se creó y publicó el commit:
+- Rama: `feature/ojs-3.5-dockerfile`.
+- Commit: `5ecf8c12f2272ebb632bce9e023fedba99ccc55f`.
+- Mensaje: `Add proxy HTTPS and PHP upload limits`.
+- Archivos: únicamente `Dockerfile` y `docker/php/encit-ojs.ini`.
+
+El push a Gitea confirmó la creación de la rama remota. Los dos respaldos `Dockerfile.bak-*` y el directorio `deploy/` permanecieron fuera del commit y sin seguimiento; no se publicaron. El estado final reportado mostró únicamente esos elementos sin seguimiento.
+
+#### Creación de revista y carga controlada OJS TEST
+
+Se creó el contexto editorial (revista) desde el panel de administración de OJS TEST y se realizó un envío de prueba desde la interfaz. La inspección de Docker confirmó el bind mount de archivos privados:
+- Contenedor: `encit-revista-test-web-1`.
+- Destino: `/var/ojs-files`.
+- Origen persistente: `/srv/encit/data/revista/test/files`.
+- Modo del montaje: lectura/escritura (`RW=true`).
+
+La inspección del almacenamiento se ejecutó con privilegios, porque la cuenta ordinaria no podía recorrer la ruta. Se confirmó:
+- Directorio: `/srv/encit/data/revista/test/files`.
+- Propietario y grupo: `www-data:www-data`.
+- Modo: `0750`.
+- Archivo reciente asociado a la estructura de artículos OJS: `journals/1/articles/1/6b0f00833fe4d.pdf`.
+- Fecha observada: `2026-12-01 11:14:43` (hora local del host).
+- Tamaño: `26969 bytes`.
+- Identificación mediante `file`: documento PDF versión 1.4, una página.
+
+El archivo se encuentra bajo el volumen persistente montado en `/var/ojs-files`, dentro de la estructura `journals/1/articles/1`. Esto acredita que un PDF fue escrito en el almacenamiento persistente de TEST durante la prueba. La inspección no abrió ni modificó el contenido del archivo y no prueba persistencia después de reiniciar contenedores; esa prueba queda pendiente y requerirá autorización operativa específica.
+
+#### Alcance
+
+No se modificó PROD. No se reinició ningún servicio ni se eliminó el envío o el documento de prueba. No se registraron credenciales ni secretos.
+
+- [x] Publicar únicamente Dockerfile e INI en la rama de aplicación Gitea.
+- [x] Crear el contexto editorial Revista Xitle en OJS TEST.
+- [x] Realizar un envío de prueba desde la interfaz.
+- [x] Confirmar el montaje persistente `/var/ojs-files` → `/srv/encit/data/revista/test/files`.
+- [x] Identificar un PDF reciente en la estructura de archivos de artículos OJS.
+- [ ] Validar que el documento continúa disponible después de un reinicio controlado, previa autorización.
+- [ ] Evaluar la limpieza del envío y archivo de prueba; no eliminarlos sin autorización.
