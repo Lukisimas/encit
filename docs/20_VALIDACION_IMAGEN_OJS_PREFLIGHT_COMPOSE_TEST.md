@@ -1399,7 +1399,7 @@ El cambio es temporal y sólo corresponde a TEST. No se modificó PROD. No se do
 - [ ] Validar instalación, persistencia y HTTPS después de completar el asistente.
 
 
-### 45.3. Instalación completada y cierre del montaje de configuración en TEST (1-dic-2026)
+### 45.3. Instalación completada y cierre del montaje de configuración en TEST (30-nov-2026)
 
 Se completó el asistente web de instalación de OJS 3.5.0-6 en TEST. La comprobación posterior del archivo persistente confirmó `installed = On` en `/srv/encit/data/revista/test/config/config.inc.php`. No se registraron credenciales de administrador ni valores secretos de la configuración.
 
