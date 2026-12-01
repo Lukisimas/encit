@@ -1,6 +1,6 @@
 # Índice de archivos
 
-Total: **193 archivos**.
+Total: **194 archivos**.
 
 ## Estructura
 
@@ -32,6 +32,7 @@ docs/17_IMPLEMENTACION_PLATAFORMA_CONTROL.md
 docs/18_DISENO_CICD_XITLE_OJS.md
 docs/19_DISENO_TECNICO_REVISTA_XITLE_OJS.md
 docs/20_VALIDACION_IMAGEN_OJS_PREFLIGHT_COMPOSE_TEST.md
+docs/21_VALIDACION_HTTPS_XITLE.md
 repos/cursos/Dockerfile
 repos/cursos/README.md
 repos/cursos/astro.config.mjs
@@ -47,9 +48,6 @@ repos/cursos/docs/CONTENIDO.md
 repos/cursos/docs/URLS.md
 repos/cursos/package.json
 repos/cursos/public/js/site.js
-repos/cursos/scripts/new-activity.sh
-repos/cursos/scripts/sync-programs.mjs
-repos/cursos/scripts/validate-content.mjs
 repos/cursos/src/components/CourseCard.astro
 repos/cursos/src/components/CourseHero.astro
 repos/cursos/src/components/CourseSlide.astro
@@ -66,11 +64,11 @@ repos/cursos/src/pages/index.astro
 repos/cursos/src/styles/courses.css
 repos/cursos/src/styles/global.css
 repos/cursos/src/styles/palettes.css
+repos/cursos/tsconfig.json
 repos/cursos/templates/curso/LEEME.txt
 repos/cursos/templates/curso/curso.json
 repos/cursos/templates/diplomado/LEEME.txt
 repos/cursos/templates/diplomado/curso.json
-repos/cursos/tsconfig.json
 repos/infrastructure/README.md
 repos/infrastructure/bootstrap/install-docker-debian13.sh
 repos/infrastructure/bootstrap/install-internal-ca-trust.sh
@@ -127,8 +125,6 @@ repos/moodle/deploy/production/.env.example
 repos/moodle/deploy/production/docker-compose.yml
 repos/moodle/deploy/testing/.env.example
 repos/moodle/deploy/testing/docker-compose.yml
-repos/moodle/docs/OPERACION.md
-repos/moodle/docs/URLS.md
 repos/moodle/image/Dockerfile
 repos/moodle/image/apache.conf
 repos/moodle/image/php.ini
@@ -137,11 +133,10 @@ repos/moodle/scripts/first-install.sh
 repos/moodle/scripts/generate-config.sh
 repos/moodle/scripts/restore.sh
 repos/moodle/scripts/smoke-test.sh
-repos/moodle/scripts/upgrade.sh
+repos/moodle/scripts/upgrade-db.sh
 repos/revista/README.md
 repos/revista/ci/Jenkinsfile
 repos/revista/deploy/development/.env.example
-repos/revista/deploy/development/docker-compose.yml
 repos/revista/deploy/production/.env.example
 repos/revista/deploy/production/docker-compose.yml
 repos/revista/deploy/testing/.env.example
@@ -167,7 +162,6 @@ repos/siia/app/scaffold/app.py
 repos/siia/app/wsgi.py.example
 repos/siia/ci/Jenkinsfile
 repos/siia/deploy/development/.env.example
-repos/siia/deploy/development/docker-compose.yml
 repos/siia/deploy/production/.env.example
 repos/siia/deploy/production/docker-compose.yml
 repos/siia/deploy/testing/.env.example
@@ -179,7 +173,6 @@ repos/siia/migration/inventory-vm.sh
 repos/siia/scripts/backup.sh
 repos/siia/scripts/deploy.sh
 repos/siia/scripts/restore.sh
-repos/siia/scripts/smoke-test.sh
 repos/web-deploy/README.md
 repos/web-deploy/ci/Jenkinsfile.backend
 repos/web-deploy/ci/Jenkinsfile.deploy
@@ -198,7 +191,6 @@ repos/web-deploy/scripts/backup.sh
 repos/web-deploy/scripts/deploy.sh
 repos/web-deploy/scripts/inventory-current.sh
 repos/web-deploy/scripts/restore.sh
-repos/web-deploy/scripts/smoke-test.sh
 repos/web-deploy/source-reference/docker-compose.current.yaml
 tools/init-repos.sh
 tools/install-stack-layout.sh
