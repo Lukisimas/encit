@@ -1,6 +1,7 @@
 # Diseño de renovación automática y recarga controlada de Nginx para Xitle
 
 **Fecha del diseño:** 1 de diciembre de 2026  
+**Última validación:** 1 de diciembre de 2026  
 **Host objetivo:** `produccion`  
 **Nombre:** `xitle.encit.unam.mx`  
 **Método ACME:** Let's Encrypt HTTP-01 con webroot  
@@ -8,9 +9,11 @@
 
 ## 1. Estado y alcance
 
-El certificado público fue emitido mediante HTTP-01 webroot y se validó desde una estación externa. El proxy Nginx ya publica TCP/80 y TCP/443, redirige HTTP a HTTPS y presenta el certificado con cadena de confianza válida.
+El certificado público fue emitido mediante HTTP-01 webroot y se validó desde una estación externa. El proxy Nginx publica TCP/80 y TCP/443, redirige HTTP a HTTPS y presenta el certificado con cadena de confianza válida.
 
-Este documento define el diseño de renovación automática y recarga controlada. **No instala scripts ni unidades systemd, no ejecuta `renew --dry-run`, no habilita temporizadores y no modifica el host.** La activación queda pendiente de validar el procedimiento y autorizar su instalación.
+El diseño propone una renovación periódica ejecutada por un servicio `systemd` y una recarga de Nginx condicionada a que el certificado realmente cambie. El procedimiento `certbot renew --dry-run` ya se ejecutó satisfactoriamente el 1 de diciembre de 2026; la evidencia se registra en la sección 8.
+
+**Alcance actual:** se ha validado el flujo ACME de staging, pero todavía no se han instalado scripts ni unidades systemd, no se ha habilitado un timer y no se ha probado una renovación real seguida de recarga. No se ha modificado el host para automatizar este proceso.
 
 ## 2. Decisión de arquitectura
 
@@ -22,7 +25,7 @@ Flujo:
 2. Un script de host adquiere un bloqueo con `flock` para impedir ejecuciones simultáneas.
 3. El script obtiene la huella SHA-256 del certificado vigente.
 4. Ejecuta `certbot renew --non-interactive` en un contenedor con imagen fijada por digest, montando el estado persistente y el webroot.
-5. Compara la huella del certificado después de la ejecución.
+5. Compara la huella del certificado después de Certbot.
 6. Si no cambió, registra que no hubo renovación y termina sin tocar Nginx.
 7. Si cambió, ejecuta `nginx -t` dentro del proxy. Sólo si la validación es correcta, solicita `nginx -s reload` dentro del mismo contenedor.
 8. El resultado y los errores quedan registrados en el journal de systemd.
@@ -147,17 +150,43 @@ El script final deberá:
 
 Permisos propuestos: propietario `root:root`, modo `0750` para el script; unidades systemd `root:root`, modo `0644`. El archivo de bloqueo queda bajo `/run/lock`. No se requiere archivo `.env`.
 
-## 8. Pruebas previas obligatorias
+## 8. Pruebas previas y resultado de renew --dry-run
 
-Antes de instalar o habilitar el timer:
+### Prueba de renovación simulada (1-dic-2026)
 
-1. Ejecutar manualmente Certbot con `renew --dry-run --non-interactive`, usando la misma imagen fijada, estado y webroot. Confirmar que el challenge de staging se completa sin detener Nginx.
-2. Confirmar que la huella del certificado de producción no cambia durante el dry-run.
-3. Confirmar que el proxy sigue `Up`, TCP/80 y TCP/443 siguen publicados y HTTPS mantiene `TLS_VERIFY=0`.
-4. Revisar el script y las unidades en el host antes de instalarlos.
-5. Ejecutar el script una vez manualmente cuando se haya instalado; si el certificado no está dentro de la ventana de renovación, debe registrar que no hubo renovación y no recargar Nginx.
-6. Probar por separado `nginx -t` y una recarga controlada sólo cuando se autorice esa prueba.
-7. Comprobar los registros del servicio y del timer con `systemctl status`, `systemctl list-timers` y `journalctl -u encit-certbot-renew.service`.
+El administrador ejecutó en `produccion` el siguiente procedimiento, desde `/srv/encit/platform/production`:
+
+```bash
+sudo docker run --rm \
+  --name certbot-renew-dry-run \
+  -v "$PWD/letsencrypt:/etc/letsencrypt" \
+  -v "$PWD/acme-webroot:/var/www/certbot" \
+  certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d \
+  renew --dry-run --cert-name xitle.encit.unam.mx
+```
+
+La salida reportada por Certbot incluyó:
+
+- `Processing /etc/letsencrypt/renewal/xitle.encit.unam.mx.conf`.
+- `Account registered.`
+- `Simulating renewal of an existing certificate for xitle.encit.unam.mx`.
+- `Congratulations, all simulated renewals succeeded`.
+- El archivo `/etc/letsencrypt/live/xitle.encit.unam.mx/fullchain.pem` fue reportado como exitoso.
+- Código de salida del procedimiento: `0`.
+
+Durante la ejecución, Certbot informó que el certificado aún no estaba en ventana de renovación y que aplicaría un retardo aleatorio de aproximadamente 320.5 segundos antes de simular la renovación. La ejecución concluyó después de esa espera.
+
+**Conclusión:** la configuración de renovación persistida por Certbot, la imagen fijada por digest y el flujo HTTP-01 webroot pudieron completar una renovación simulada en el entorno de staging de Let's Encrypt. El resultado valida el flujo ACME de prueba sin forzar la sustitución del certificado público.
+
+**Límites de esta evidencia:** no se ejecutó una renovación real de producción; no se comparó la huella del certificado antes y después; no se probó el script propuesto, la unidad systemd, el timer ni la recarga de Nginx. El proxy no se reinició ni recreó como parte de esta prueba. El dry-run no demuestra que la automatización esté instalada o habilitada.
+
+### Comprobaciones obligatorias antes de instalar el timer
+
+1. Confirmar que el proxy permanece `Up`, TCP/80 y TCP/443 siguen publicados y HTTPS conserva `TLS_VERIFY=0`.
+2. Materializar y revisar el script y las unidades en el host antes de instalarlos.
+3. Ejecutar el script una vez manualmente cuando se haya instalado; si el certificado no está dentro de la ventana de renovación, debe registrar que no hubo renovación y no recargar Nginx.
+4. Probar por separado `nginx -t` y una recarga controlada sólo cuando se autorice esa prueba.
+5. Comprobar los registros del servicio y del timer con `systemctl status`, `systemctl list-timers` y `journalctl -u encit-certbot-renew.service`.
 
 El dry-run usa el entorno de staging de Let's Encrypt y no debe confundirse con una renovación real del certificado público. No se debe forzar una renovación real sólo para probar el timer.
 
@@ -174,7 +203,7 @@ El dry-run usa el entorno de staging de Let's Encrypt y no debe confundirse con 
 
 ## 10. Instalación futura y control de cambios
 
-Una vez aprobado el diseño y superado el dry-run, se podrán materializar el script y las unidades en el host, inicialmente sin habilitar el timer. Después de una ejecución manual satisfactoria y revisión de logs, se habilitará el timer mediante autorización operativa específica.
+Una vez validado el dry-run, se puede avanzar a materializar el script y las unidades en el host, inicialmente sin habilitar el timer. Después de una ejecución manual satisfactoria y revisión de logs, se habilitará el timer mediante autorización operativa específica.
 
 La implementación debe documentarse en la rama PR antes de afirmar que existe automatización. La habilitación del timer y la prueba de recarga deben registrarse con sus salidas reales. No ejecutar `systemctl enable --now`, no crear archivos bajo `/etc/systemd/system` y no instalar el script durante esta fase de diseño.
 
@@ -184,7 +213,7 @@ La implementación debe documentarse en la rama PR antes de afirmar que existe a
 - HTTP-01 webroot público validado.
 - Nginx HTTPS activo y validado externamente.
 - Imagen Certbot disponible localmente y fijada por digest.
-- `certbot renew --dry-run`: pendiente.
+- `certbot renew --dry-run --cert-name xitle.encit.unam.mx`: **ejecutado satisfactoriamente el 1-dic-2026, código 0**.
 - Script de renovación/recarga: diseñado, no instalado.
 - Servicio y timer systemd: diseñados, no instalados ni habilitados.
 - Recarga controlada posterior a una renovación: pendiente de prueba.
