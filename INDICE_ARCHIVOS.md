@@ -1,6 +1,6 @@
 # Índice de archivos
 
-Total: **194 archivos**.
+Total: **195 archivos**.
 
 ## Estructura
 
@@ -33,6 +33,7 @@ docs/18_DISENO_CICD_XITLE_OJS.md
 docs/19_DISENO_TECNICO_REVISTA_XITLE_OJS.md
 docs/20_VALIDACION_IMAGEN_OJS_PREFLIGHT_COMPOSE_TEST.md
 docs/21_VALIDACION_HTTPS_XITLE.md
+docs/22_DISENO_RENOVACION_AUTOMATICA_XITLE.md
 repos/cursos/Dockerfile
 repos/cursos/README.md
 repos/cursos/astro.config.mjs
