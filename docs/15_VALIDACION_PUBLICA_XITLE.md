@@ -297,3 +297,37 @@ Para repetir correctamente en PowerShell, usar comandos nativos:
 Para consultar cabeceras HTTP con el ejecutable curl real, usar curl.exe en una sola línea, por ejemplo: curl.exe -4 -I --connect-timeout 8 http://xitle.encit.unam.mx/. La ausencia actual de listeners 80/443 en producción ya está registrada; las pruebas TCP sólo podrán validar el recorrido hasta el servidor cuando el proxy tenga listeners activos.
 
 No se modificaron DNS, OPNsense, firewall ni servicios del servidor.
+## Segunda prueba externa desde PowerShell: DNS A y conectividad TCP (1-dic-2026)
+
+El administrador compartió resultados ejecutados desde Windows PowerShell, por Wi-Fi, con dirección de origen `10.17.82.52`.
+
+| Prueba | Resultado recibido | Interpretación |
+|---|---|---|
+| `Resolve-DnsName xitle.encit.unam.mx -Type A -Server 1.1.1.1` | `ERROR_TIMEOUT` | Cloudflare no respondió a esta consulta desde la estación. |
+| `Resolve-DnsName xitle.encit.unam.mx -Type A -Server 8.8.8.8` | A `132.247.168.166`, TTL 7200 | Registro A confirmado mediante Google Public DNS. |
+| `Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Server 1.1.1.1` | `ERROR_TIMEOUT` | No permite concluir si existe o no un registro AAAA. |
+| `Test-NetConnection xitle.encit.unam.mx -Port 80` | `RemoteAddress 132.247.168.166`; `TcpTestSucceeded: False` | No se estableció conexión TCP/80 desde esta estación. |
+| `Test-NetConnection xitle.encit.unam.mx -Port 443` | `RemoteAddress 132.247.168.166`; `TcpTestSucceeded: False` | No se estableció conexión TCP/443 desde esta estación. |
+| `curl.exe -4 -I --connect-timeout 8 http://xitle.encit.unam.mx/` | Error 7: no pudo conectar al puerto 80 | Corrobora que no se estableció la conexión HTTP/TCP. |
+
+Ambas pruebas `Test-NetConnection` también reportaron ping sin respuesta. ICMP no es una prueba concluyente de disponibilidad TCP y no se usa para inferir el estado de NAT.
+
+**Conclusiones acotadas:**
+
+- La resolución A queda confirmada en esta sesión mediante Google Public DNS y coincide con la IP WAN esperada `132.247.168.166`. La consulta a Cloudflare agotó el tiempo; no debe registrarse como fallo del registro DNS.
+- La consulta AAAA a Cloudflare también agotó el tiempo. Por tanto, esta sesión no confirma ausencia de AAAA; se requiere repetir la consulta con un resolver que responda, por ejemplo Google (`8.8.8.8`).
+- Desde la estación externa indicada no se establecieron conexiones TCP a 80 ni 443.
+- En la inspección contemporánea del host `produccion`, el único listener era SSH/22; no existían listeners HTTP/HTTPS ni proxy instalado. Por ello, el fallo de conexión es consistente con el estado actual del host y **no demuestra por sí solo un error de Port Forward, firewall institucional o NAT**.
+- La conectividad pública de HTTP-01 todavía no está validada. No solicitar certificado hasta disponer de un listener o responder el desafío por un método que pueda alcanzarse desde Internet.
+
+### Comprobación pendiente
+
+Repetir la consulta AAAA contra Google Public DNS:
+
+```powershell
+Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Server 8.8.8.8
+```
+
+Después de que el proxy de producción esté autorizado, instalado y escuchando, repetir `Test-NetConnection` a los puertos 80 y 443 desde una red externa. Si siguen fallando, revisar contadores/logs de las reglas WAN y captura de tráfico en OPNsense y en `produccion` para localizar el punto donde se interrumpe el flujo. No modificar Port Forward basándose únicamente en esta prueba previa a listeners.
+
+No se modificaron DNS, OPNsense, firewall ni servicios del servidor.
