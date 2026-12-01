@@ -276,3 +276,19 @@ Antes de instalar, crear o iniciar el servicio se requiere inspeccionar el estad
 El certificado Let's Encrypt y su renovación automática siguen pendientes. No iniciar un listener público HTTP/HTTPS ni solicitar el certificado hasta validar la configuración del proxy, el mecanismo HTTP-01 y la ruta entrante desde Internet. El resultado DNS observado hasta ahora es A `132.247.168.166`; para AAAA no se observó respuesta AAAA y PowerShell mostró únicamente el SOA de `unam.mx` en Authority, sin exponer RCODE.
 
 **Estado de ejecución:** autorización recibida; inspección previa pendiente. No se afirma que el proxy esté instalado, configurado o iniciado.
+## Inspección inicial del host para preparar el proxy (1-dic-2026)
+
+Se recibió una inspección de sólo lectura en `produccion` (`10.129.101.2`):
+
+- Interfaz de producción `ens15f0` UP con `10.129.101.2/28`; ruta por defecto vía `10.129.101.1`. Las otras interfaces físicas mostradas están DOWN.
+- Docker está activo. `docker ps -a` no mostró contenedores.
+- Redes Docker: `bridge` (`172.17.0.0/16`), `encit_prod_edge` (`172.18.0.0/16`), `host` y `none`.
+- `encit_prod_edge` existe desde el 26-nov-2026, driver bridge, gateway `172.18.0.1`, sin contenedores adjuntos en la inspección. Docker reportó `IPsInUse=3` y `DynamicIPsAvailable=65533`; no se asignaron IPs a contenedores.
+- El bridge `br-89d355392b31` apareció DOWN. No se encontró Compose YAML bajo `/srv/encit/platform` ni `/srv/encit/apps` en la búsqueda ejecutada; el árbol `/srv/encit/platform/production` sólo mostró el directorio `letsencrypt` (`root:root`, `0700`).
+- No había listeners TCP/80 ni TCP/443.
+- En iptables se observó `INPUT ACCEPT`, `FORWARD DROP`, cadena `DOCKER-USER` vacía, salto de `FORWARD` a `DOCKER-USER` y `DOCKER-FORWARD`, y reglas MASQUERADE para `172.17.0.0/16` y `172.18.0.0/16`.
+- La primera consulta Docker sin `sudo` falló por permisos sobre `/var/run/docker.sock`; la segunda inspección con `sudo` sí obtuvo la información anterior.
+
+**Evaluación y límites:** la red perimetral prevista ya existe y está vacía; no es necesario crearla de nuevo. La coincidencia de `172.18.0.0/16` con la red perimetral TEST se produce en hosts distintos y, por sí sola, no demuestra un conflicto de enrutamiento; deben evitarse rutas/peering entre ambas redes y revisar rutas institucionales antes de conectar redes. El contador IPAM reporta tres IPs en uso aunque no hay contenedores adjuntos, por lo que conviene aclararlo con `docker network inspect`/estado de bridge antes de depender de IPs estáticas; no es evidencia de contenedores activos.
+
+**Siguiente paso controlado:** preparar los archivos Compose y Nginx del proxy sin iniciar el contenedor ni publicar puertos todavía. La configuración inicial deberá permitir validar HTTP-01 por webroot y servir únicamente el challenge/una respuesta temporal hasta que exista el certificado; activar HTTPS y redirección HTTP→HTTPS sólo después de emitir y validar el certificado. No se modificaron reglas de firewall/NAT ni se iniciaron servicios durante esta inspección.
