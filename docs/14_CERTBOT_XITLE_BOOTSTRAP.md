@@ -353,3 +353,16 @@ El vhost incluye los encabezados de seguridad comunes desde `proxy/security/head
 **Límite de ejecución:** los archivos se actualizaron en GitHub, rama `docs/storage-xitle-hostnames`, como plantillas versionadas. Aún no se han creado en el host `produccion`, no se ha ejecutado `docker compose config` ni `nginx -t`, no se ha creado ni iniciado el contenedor, y no se ha publicado realmente TCP/80. El Compose declara el mapeo 80:80, que sólo tendrá efecto cuando se autorice y ejecute la creación del contenedor. No se modificaron firewall, NAT, DNS ni OPNsense.
 
 **Próxima etapa:** transferir estos archivos al host mediante creación controlada, crear el directorio webroot ACME, validar la configuración con la imagen Nginx local y `docker compose config`, y revisar los permisos. No ejecutar `docker compose up` hasta autorización expresa y validación de acceso entrante/NAT.
+
+
+## Validación estática de Compose y Nginx en producción (1-dic-2026)
+
+Después de materializar en el host de producción los archivos de configuración preparados en esta rama, el administrador ejecutó las validaciones sin iniciar el servicio:
+
+- `sudo docker compose config --quiet` terminó correctamente y reportó `Compose: sintaxis válida`.
+- Se ejecutó un contenedor efímero de la imagen Nginx fijada por digest, con la configuración y los directorios montados en sólo lectura y `--network none`, invocando `nginx -t`.
+- Nginx informó `syntax is ok` y `test is successful`.
+
+**Conclusión:** la definición Compose puede ser interpretada por Docker Compose y la configuración Nginx supera su comprobación sintáctica con la imagen seleccionada. La prueba Nginx se ejecutó aislada, sin red y sin mantener un contenedor de servicio.
+
+**Alcance y pendientes:** estas pruebas no arrancan el proxy, no publican TCP/80, no prueban el challenge HTTP-01 desde Internet, no validan NAT/firewall ni emiten el certificado. Tampoco demuestran que el upstream OJS esté disponible. No se ha ejecutado `docker compose up`; HTTPS/443 y la redirección HTTP→HTTPS permanecen pendientes. No se modificaron DNS, OPNsense ni reglas de firewall/NAT.
