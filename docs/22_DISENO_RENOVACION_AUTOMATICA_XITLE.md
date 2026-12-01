@@ -247,3 +247,20 @@ La implementación debe documentarse en la rama PR antes de afirmar que existe a
 La versión actualizada del script pasó `bash -n` con código 0 y se comprobó que incluye `date` entre las dependencias requeridas y ejecuta `docker compose version` como preflight. Los SHA-256 y tamaños anteriores son evidencia de los archivos locales; todavía no se ha demostrado que las unidades locales coincidan byte por byte con los blobs de GitHub. La ausencia de CR/BOM descarta esos formatos como explicación de las diferencias de tamaño, pero no identifica por sí sola su causa.
 
 **Estado operativo sin cambios:** los tres archivos continúan sin instalarse en sus destinos; el servicio no se ha validado satisfactoriamente con `systemd-analyze verify` porque `ExecStart` apunta al script aún no instalado; el timer no está habilitado ni activo. No se ejecutó la renovación ni se recargó/reinició Nginx.
+
+
+### Corrección de comparación criptográfica de artefactos (1-dic-2026)
+
+Se compararon los SHA-256 calculados en `produccion` con los SHA-256 de los contenidos recuperados directamente de esta rama PR. Los tres valores coinciden exactamente:
+
+| Archivo | SHA-256 | Resultado |
+|---|---|---|
+| `scripts/encit-certbot-renew.sh` | `4869b3a09616019e354d7165ebe807f44be5ffed9f348e01b7b2802db82bd54d` | Coincide |
+| `systemd/encit-certbot-renew.service` | `cb3ff930eb3bcf1e814c6a78b151ad8f17c5a1457da8997aee1ca0a9e040946b` | Coincide |
+| `systemd/encit-certbot-renew.timer` | `10cce15c1e3a6ffd03e62400e8eda334aefbaa2cdc450a293aca0399a7413728` | Coincide |
+
+Los blobs Git de las unidades también se verificaron contra la rama: servicio `5567c1772e5176463cc7bc355ec15b3f5dbd0ac7` y timer `3410b03052e165df7e4ef76513f8bb04f9fdfedb`. El script corresponde al blob `bd5bed161f1068830ddc6071625c2d76e67bc2a4`. Por tanto, queda corregida la observación anterior: **los archivos locales sí coinciden criptográficamente con los contenidos versionados**. La discrepancia de tamaños anotada en la inspección previa no invalida esta comparación por SHA-256 y debe considerarse una observación histórica, no evidencia de divergencia de contenido.
+
+El script local pasó `bash -n` con código 0. Las unidades systemd aún no tienen validación satisfactoria: `systemd-analyze verify` se ejecutó antes de instalar el ejecutable y reportó que no existía `/usr/local/sbin/encit-certbot-renew.sh`. El calendario `*-*-* 03:17:00` sí fue reconocido por `systemd-analyze calendar`.
+
+**Estado operativo:** los archivos sólo están materializados en el directorio de trabajo. No se han instalado en `/usr/local/sbin` ni en `/etc/systemd/system`; no se ha ejecutado el script y el timer permanece deshabilitado. La validación de las unidades deberá hacerse con el ejecutable disponible en una raíz temporal de prueba o tras una instalación expresamente autorizada, sin habilitar el timer.
