@@ -38,66 +38,67 @@ El resultado A esperado es `132.247.168.166`. Si la consulta AAAA devuelve una d
 
 La prueba definitiva de HTTP-01 requiere que Let's Encrypt pueda alcanzar el puerto TCP/80 público y que OPNsense lo traduzca hasta el host de producción.
 
-## Emisión inicial
+## Emisión inicial mediante HTTP-01 webroot
 
-Certbot se ejecuta en contenedor y en modo **standalone**. Por ello, requiere detener temporalmente el proxy que ocupa el puerto 80. No se ejecuta automáticamente durante el bootstrap del servidor.
+El método vigente es **HTTP-01 con webroot**. No requiere detener Nginx: Certbot escribe el token en el directorio compartido y el proxy lo sirve en HTTP/80. La imagen de Certbot debe ejecutarse fijada por digest, no mediante una etiqueta mutable.
 
-Desde producción, en el directorio del stack:
+Imagen obtenida en producción el 1-dic-2026:
+- Referencia inmutable: `certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d`.
+- ID local: `sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d`.
+- Plataforma: `linux/amd64`.
+
+Rutas y permisos comprobados:
+- Estado persistente Certbot: `/srv/encit/platform/production/letsencrypt`, `root:root`, modo `0700`.
+- Webroot compartido: `/srv/encit/platform/production/acme-webroot`; Nginx lo monta en `/var/www/certbot` como sólo lectura (`RW=false`).
+- El subdirectorio `.well-known/acme-challenge` se prepara con modo `0755`; los archivos de desafío se publican con modo `0644`.
+
+### Preflight HTTP-01 desde Internet (1-dic-2026)
+
+El administrador creó el archivo de prueba `acme-webroot/.well-known/acme-challenge/encit-http01-preflight-20261201`, con contenido `encit-http01-webroot-ok`, propietario `root:root`, modo `0644`. El directorio `acme-webroot/.well-known/acme-challenge` quedó como `root:root`, modo `0755`.
+
+- `docker exec encit-production-platform-proxy-1 nginx -t`: sintaxis correcta y prueba exitosa.
+- Desde una estación externa, `curl.exe -i http://xitle.encit.unam.mx/.well-known/acme-challenge/encit-http01-preflight-20261201` devolvió `HTTP/1.1 200 OK`.
+- El cuerpo recibido fue exactamente `encit-http01-webroot-ok`.
+
+**Conclusión:** está validado el recorrido HTTP-01 webroot desde Internet hasta el archivo servido por Nginx. Esto valida el mecanismo de publicación del challenge, pero no equivale a una emisión real ni garantiza por sí solo que Let's Encrypt haya completado una validación ACME.
+
+### Comando de emisión preparado; no ejecutado
+
+Una vez autorizado expresamente emitir, sustituir el correo administrativo y ejecutar desde producción:
 
 ```bash
-cd /srv/encit/platform/production
-sudo mkdir -p letsencrypt
-sudo chmod 700 letsencrypt
-sudo docker compose stop proxy
-sudo docker run --rm -it \
-  -p 80:80 \
+sudo docker run --rm \
   -v /srv/encit/platform/production/letsencrypt:/etc/letsencrypt \
-  certbot/certbot certonly --standalone \
+  -v /srv/encit/platform/production/acme-webroot:/var/www/certbot \
+  certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d \
+  certonly --webroot -w /var/www/certbot \
   --preferred-challenges http \
+  -d xitle.encit.unam.mx \
   --email <CORREO_ADMINISTRADOR> \
-  --agree-tos --no-eff-email \
-  -d xitle.encit.unam.mx
+  --agree-tos --no-eff-email --non-interactive
 ```
 
-**No continuar automáticamente si Certbot devuelve error.** Primero comprobar el código de salida y que existan ambos archivos:
-
+Después de una emisión real satisfactoria, comprobar que existan y no estén vacíos:
 ```bash
 sudo test -s /srv/encit/platform/production/letsencrypt/live/xitle.encit.unam.mx/fullchain.pem
 sudo test -s /srv/encit/platform/production/letsencrypt/live/xitle.encit.unam.mx/privkey.pem
 ```
 
-Sólo después de que ambos archivos existan, iniciar el proxy y validar su configuración:
+No habilitar HTTPS/443 ni modificar el vhost TLS hasta validar ambos archivos y preparar los montajes de certificado en Nginx. No ejecutar todavía este comando: la solicitud actual cubre la preparación y el preflight, no la emisión.
+
+## Renovación mediante webroot
+
+La renovación conservará el método webroot registrado por Certbot y podrá ejecutarse sin detener el proxy. El contenedor de renovación debe montar el mismo estado de Certbot y el mismo webroot; utilizar la misma imagen fijada por digest:
 
 ```bash
-sudo docker compose up -d proxy
-sudo docker compose exec proxy nginx -t
-```
-
-Si la emisión falla, revisar resolución DNS, NAT, reglas de firewall y disponibilidad pública de TCP/80. No levantar el vhost HTTPS de Xitle mientras no existan el certificado y la llave privada, porque Nginx no podrá cargar esa configuración.
-
-## Renovación
-
-Certbot conserva el método standalone en su configuración de renovación. Para renovar, el puerto 80 debe volver a estar libre. Ejecutar en una ventana de mantenimiento:
-
-```bash
-cd /srv/encit/platform/production
-sudo docker compose stop proxy
 sudo docker run --rm \
-  -p 80:80 \
   -v /srv/encit/platform/production/letsencrypt:/etc/letsencrypt \
-  certbot/certbot renew
+  -v /srv/encit/platform/production/acme-webroot:/var/www/certbot \
+  certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d \
+  renew --dry-run
 ```
 
-Si Certbot termina correctamente, iniciar y validar el proxy:
-
-```bash
-sudo docker compose up -d proxy
-sudo docker compose exec proxy nginx -t
-```
-
-Si la renovación falla, restaurar el proxy y revisar el error; no dejarlo detenido. La interrupción del proxy afecta los sitios publicados.
-
-**No instalar aún un timer automático.** Primero validar una emisión real y una renovación de prueba. Después, automatizar el ciclo con un script de host que garantice la restauración del proxy incluso ante errores (`trap`), genere logs, evite ejecuciones concurrentes y valide/reload Nginx.
+La prueba `renew --dry-run` y una emisión real deben completarse antes de automatizar. La futura tarea programada deberá registrar salida/código de retorno y, si el certificado se renueva, validar y recargar Nginx de forma controlada. No instalar todavía un timer automático.
 
 ## Estado del diseño y pendientes
 
@@ -107,7 +108,7 @@ Si la renovación falla, restaurar el proxy y revisar el error; no dejarlo deten
 - Pendiente probar llegada de TCP/80 desde Internet hasta producción.
 - Compose monta el estado de Certbot en el proxy como solo lectura.
 - El vhost referencia el certificado en `/etc/letsencrypt/live/xitle.encit.unam.mx/`.
-- Emisión y renovación siguen siendo procedimientos manuales con interrupción breve.
+- El método vigente de emisión/renovación es HTTP-01 webroot; no requiere detener el proxy. El preflight público está validado, pero la emisión real y la renovación de prueba siguen pendientes.
 - No se ha ejecutado Certbot ni se ha instalado el certificado.
 
 
@@ -396,3 +397,14 @@ Desde una estación externa con dirección de origen `10.17.82.52`, el administr
 **Conclusión:** queda validado el recorrido entrante de HTTP/TCP 80 desde la estación externa hasta el proxy Nginx de producción, incluyendo resolución DNS pública, conectividad TCP y respuesta HTTP del vhost. El 503 es intencional y confirma que el proxy atiende la solicitud; no representa una validación de la aplicación OJS.
 
 **Alcance:** el proxy permanece iniciado y TCP/80 publicado. Esta prueba no valida HTTPS/443, emisión ni renovación de Certbot, el challenge ACME, ni el upstream OJS. No se desplegaron OJS/MariaDB/Certbot ni se modificaron DNS, OPNsense, NAT o reglas de firewall. La publicación declarada de IPv6 en Docker (`[::]:80`) no constituye por sí sola una prueba de conectividad IPv6 pública.
+
+
+## Preparación HTTP-01 webroot y preflight público (1-dic-2026)
+
+El proxy Nginx continuó activo durante toda la preparación. El directorio webroot del host está montado en el contenedor como sólo lectura; Certbot lo montará con escritura para crear los tokens. El directorio de estado Let's Encrypt conserva permisos `0700`.
+
+Se descargó `certbot/certbot:latest` y se registró su identidad para uso reproducible: ID `sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d`, RepoDigest `certbot/certbot@sha256:c5698da859429ccee0fcc299a8000368198222d1f9e789ab6e388b491e8ce06d`, plataforma `linux/amd64`. Las ejecuciones futuras quedan fijadas por ese digest.
+
+El preflight externo del challenge se completó con HTTP 200 y cuerpo exacto. No se detuvo ni recreó el proxy; no se ejecutó Certbot `certonly` ni `renew`; no se emitió certificado ni se configuró HTTPS/443 o renovación automática.
+
+**Estado:** preparado el procedimiento HTTP-01 webroot y validada públicamente la ruta del challenge. La emisión real permanece pendiente de autorización y ejecución explícitas.
