@@ -1746,4 +1746,20 @@ La operación se limitó al servicio web OJS TEST. No se recreó MariaDB ni el p
 - [x] Confirmar que el PDF conserva exactamente el mismo tamaño y SHA-256.
 - [x] Confirmar que MariaDB permanece saludable y no se recrea.
 - [x] Validar HTTPS HTTP 200 con `TLS_VERIFY=0`.
-- [ ] Evaluar la limpieza del envío y archivo de prueba; no eliminarlos sin autorización.
+- [x] Evaluar la limpieza del envío y archivo de prueba; la eliminación posterior se registra en la sección 45.10.
+
+### 45.10. Retiro del contexto editorial de prueba y corrección de locale (1-dic-2026)
+
+Después de las pruebas funcionales y de persistencia, se retiró desde la interfaz de administración de OJS TEST el contexto editorial (revista) creado para la prueba. El usuario confirmó que completó la eliminación desde la interfaz. Esta acción retira la revista de prueba; no se documenta como eliminación directa de filas de MariaDB ni como borrado manual de archivos.
+
+Durante la creación de la revista, la interfaz mostró claves de traducción delimitadas por `##` al inicio y al final de algunas cadenas, en lugar de los textos traducidos. Se identificó documentalmente que el problema estaba relacionado con el locale `es_MX` utilizado al crear la revista. El usuario cambió la selección/configuración de idioma de `es_MX` a `es` (español) y reportó el cambio como corrección aplicada.
+
+El cambio de locale y la eliminación del contexto editorial se registran como acciones reportadas por el usuario. No se cuenta en esta actualización con una nueva captura o prueba HTTP que permita afirmar que todas las cadenas de interfaz quedaron traducidas correctamente en todas las vistas. Tampoco se ha inspeccionado de nuevo el volumen privado para determinar si el PDF de prueba identificado en la sección 45.8 fue eliminado por OJS, conservado o quedó huérfano. No borrar manualmente ese archivo sin identificarlo y confirmar la autorización correspondiente.
+
+#### Alcance y estado
+
+- [x] Retirar desde la interfaz OJS TEST el contexto editorial creado para la prueba (confirmación del usuario).
+- [x] Cambiar el locale de `es_MX` a `es` para evitar el problema de claves de traducción observado durante la creación (confirmación del usuario).
+- [ ] Verificar visualmente las cadenas de interfaz después del cambio de locale.
+- [ ] Inspeccionar el almacenamiento privado TEST para determinar el estado del PDF de prueba; no realizar borrado manual sin confirmación.
+- [ ] Iniciar el preflight de producción mediante inspecciones de sólo lectura; no iniciar contenedores ni modificar PROD sin autorización específica.
