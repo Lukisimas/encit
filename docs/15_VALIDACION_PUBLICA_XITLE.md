@@ -331,3 +331,12 @@ Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Server 8.8.8.8
 Después de que el proxy de producción esté autorizado, instalado y escuchando, repetir `Test-NetConnection` a los puertos 80 y 443 desde una red externa. Si siguen fallando, revisar contadores/logs de las reglas WAN y captura de tráfico en OPNsense y en `produccion` para localizar el punto donde se interrumpe el flujo. No modificar Port Forward basándose únicamente en esta prueba previa a listeners.
 
 No se modificaron DNS, OPNsense, firewall ni servicios del servidor.
+## Consulta AAAA con Google Public DNS (1-dic-2026)
+
+El administrador ejecutó `Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Server 8.8.8.8` desde Windows PowerShell. La respuesta recibida mostró un registro SOA de `unam.mx` en la sección Authority (`ns1.unam.mx`, serial `2026113006`) y no mostró ningún registro AAAA para `xitle.encit.unam.mx` en Answer.
+
+**Interpretación:** a diferencia de las consultas a Cloudflare que agotaron tiempo, Google Public DNS respondió con información de autoridad. La salida es consistente con ausencia de un AAAA publicado (respuesta NODATA), pero el formato mostrado por PowerShell no expone explícitamente el RCODE; se recomienda confirmar `NOERROR` y Answer vacío antes de cerrar la validación como NODATA. No se observó una dirección IPv6 que pudiera dirigir clientes hacia un destino alternativo.
+
+El registro A permanece confirmado mediante Google Public DNS como `132.247.168.166`, TTL 7200. Las pruebas TCP/80 y TCP/443 desde la red externa anterior fallaron, pero en el host aún no había listeners de esos puertos. No se atribuye el fallo a NAT/firewall sin prueba posterior con proxy escuchando.
+
+No se modificaron DNS, red ni servicios.
