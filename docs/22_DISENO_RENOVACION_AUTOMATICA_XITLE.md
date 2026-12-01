@@ -364,3 +364,42 @@ Resultado reportado:
 - El servicio `encit-certbot-renew.service` permanecía `inactive`, consistente con una unidad `oneshot` sin ejecución en curso.
 
 **Conclusión:** timer habilitado y activo, esperando su próxima ejecución programada. El comando `enable --now` no ejecutó inmediatamente el servicio. La primera activación queda prevista para la hora indicada por `systemctl list-timers`; el horario incluye el retraso aleatorio configurado. La ejecución automática aún no ha sido observada.
+
+
+### Diseño de supervisión local de renovación y HTTPS (1-dic-2026)
+
+#### Evidencia de línea base
+
+El administrador ejecutó comprobaciones de sólo lectura en `produccion` y reportó:
+
+- Hora local `2026-12-01T16:49:47-06:00`, zona `America/Mexico_City`; reloj sincronizado y NTP activo.
+- `encit-certbot-renew.timer`: `LoadState=loaded`, `ActiveState=active`, `UnitFileState=enabled`; próxima ejecución mostrada: 2-dic-2026 03:29:34 CST.
+- `encit-certbot-renew.service`: `Result=success`, `ExecMainStatus=0`, `ActiveState=inactive`. El journal conserva la ejecución manual exitosa del 1-dic-2026, en la que Certbot no renovó porque el certificado no estaba en ventana.
+- Certificado en disco: sujeto `CN=xitle.encit.unam.mx`, emisor Let's Encrypt YE2, `notAfter=Mar 1 2027 18:39:13 GMT`.
+- HTTPS local con resolución de nombre hacia loopback: `HTTP=503 TLS_VERIFY=0`. El 503 es el comportamiento previsto mientras no exista upstream OJS en producción; la validación TLS fue satisfactoria.
+- Contenedor `encit-production-platform-proxy-1`: `Up`, con TCP/80 y TCP/443 publicados en IPv4 e IPv6.
+- No existían unidades `encit-certbot-monitor.*` instaladas; sólo estaban presentes las unidades de renovación.
+
+#### Artefactos de supervisión preparados
+
+Se añadieron a esta rama PR:
+
+- `repos/infrastructure/production/scripts/encit-certbot-monitor.sh`: inspección de timer, resultado persistente de la última unidad de renovación, vigencia del certificado en disco, estado del contenedor proxy y respuesta HTTPS local con validación TLS.
+- `repos/infrastructure/production/systemd/encit-certbot-monitor.service`: servicio `oneshot` como root, con timeout de dos minutos y dependencias de Docker/red.
+- `repos/infrastructure/production/systemd/encit-certbot-monitor.timer`: ejecución diaria a las 05:30 hora local, aleatorización de hasta 10 minutos, precisión de un minuto y recuperación de ejecuciones perdidas.
+
+La supervisión clasifica como crítico un certificado con 14 días o menos de vigencia y genera advertencia por debajo de 30 días. Comprueba que el timer de renovación esté activo y habilitado, que informe próxima ejecución y que el resultado persistente del servicio de renovación no sea `failed`. Comprueba también que el contenedor proxy esté ejecutándose y que HTTPS local complete TLS con `ssl_verify_result=0`.
+
+Para la respuesta HTTP se aceptan los códigos 200 y 503: el 503 es actualmente esperado mientras OJS no esté desplegado en producción. Cualquier otro código se reporta como fallo. El script no fuerza renovaciones, no modifica unidades ni recarga/reinicia Nginx. Los resultados se escriben en stdout/stderr del servicio y, por tanto, en el journal de systemd.
+
+#### Límites y estado
+
+- Los artefactos están preparados en GitHub; todavía no se han materializado ni instalado en el host.
+- No se ha ejecutado `bash -n`, `systemd-analyze verify` ni una ejecución controlada del monitor en producción.
+- El timer de supervisión no está habilitado.
+- No se ha configurado correo, webhook ni alerta externa; el journal es el único canal inicial de observación.
+- La comprobación HTTPS es local al host y no sustituye una prueba externa de disponibilidad pública.
+- Se valida el certificado presentado mediante la confianza TLS del sistema, pero no se compara su huella con el archivo de certificado en disco.
+- La comprobación del servicio de renovación usa el resultado persistente de systemd; el journal debe revisarse para investigar contexto y mensajes de fallo.
+
+**Conclusión:** queda preparado un diseño de supervisión local independiente de la renovación, con umbrales explícitos y sin acciones correctivas automáticas. Su instalación y activación requieren validación separada y autorización operativa. La automatización de renovación existente permanece habilitada y sin cambios.
