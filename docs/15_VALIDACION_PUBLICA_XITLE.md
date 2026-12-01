@@ -345,3 +345,6 @@ No se modificaron DNS, red ni servicios.
 Se repitió la consulta con `-DnsOnly -NoHostsFile` y se expandió la salida mediante `Format-List *`. PowerShell devolvió únicamente un objeto `QueryType: SOA`, `Name: unam.mx`, `Section: Authority`, `PrimaryServer: ns1.unam.mx`, `Administrator: dns.unam.mx`, serial `2026113006` y TTL 300. No apareció ningún objeto AAAA ni un objeto en la sección Answer.
 
 La salida detallada tampoco expone el RCODE DNS. Por tanto, se mantiene la conclusión conservadora: no se observó un registro AAAA para `xitle.encit.unam.mx`; el resultado es compatible con NODATA, pero no permite afirmar explícitamente que el RCODE fue `NOERROR`. No se modificó DNS ni infraestructura.
+### Confirmación adicional de consulta AAAA (1-dic-2026)
+
+El administrador repitió la consulta usando `-DnsOnly -NoHostsFile` y `Format-List *`. La respuesta volvió a consistir exclusivamente en un SOA de `unam.mx` en Authority (servidor primario `ns1.unam.mx`, administrador `dns.unam.mx`, serial `2026113006`, TTL 300); no se mostró registro AAAA ni respuesta Answer para el nombre consultado. El formato detallado tampoco expone el RCODE. Se mantiene el resultado como ausencia de AAAA observado, compatible con NODATA, sin afirmar un RCODE no mostrado.
