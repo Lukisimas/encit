@@ -280,3 +280,19 @@ La raíz temporal no incluía la unidad base `sysinit.target`, requerida por las
 Para continuar, repetir la validación con una raíz temporal que incluya las unidades base mínimas necesarias (al menos `sysinit.target`) o validar contra el árbol de unidades del sistema, sin iniciar ni habilitar el timer. No usar el script real como ejecutable sustituto ni invocar el servicio durante esta validación.
 
 **Aclaración de registros anteriores:** la tabla de hashes local/PR de la sección precedente prevalece sobre la frase anterior que indicaba que la coincidencia byte a byte seguía pendiente. La comparación SHA-256 de los tres artefactos sí se completó y los tres valores coincidieron exactamente.
+
+
+### Validación satisfactoria de unidades systemd en raíz temporal (1-dic-2026)
+
+Se repitió `systemd-analyze --root=<raíz-temporal> verify` incluyendo una unidad base `sysinit.target` y unidades auxiliares temporales para las dependencias `docker.service` y `network-online.target`. Para resolver `ExecStart` se proporcionó un ejecutable sustituto `/usr/bin/true` en la ruta esperada, sin copiar ni ejecutar el script real.
+
+Resultado reportado por el administrador:
+
+```text
+========== VALIDACIÓN SYSTEMD ==========
+Código systemd-analyze: 0
+```
+
+**Conclusión:** la sintaxis y la estructura de las unidades `encit-certbot-renew.service` y `encit-certbot-renew.timer` pasan la validación de `systemd-analyze verify` en esa raíz temporal, con las dependencias auxiliares descritas. Esto no equivale a una prueba de instalación en el árbol systemd real del host, ni valida la ejecución del script, el funcionamiento de Docker/Certbot, la renovación o la recarga de Nginx.
+
+La sesión SSH se cerró con `logout` después de reportarse el código 0. No se reportaron errores adicionales. No se instalaron archivos en `/usr/local/sbin` o `/etc/systemd/system`, no se ejecutó el servicio y el timer no se habilitó.
