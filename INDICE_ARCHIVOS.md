@@ -1,6 +1,6 @@
 # Índice de archivos
 
-Total: **195 archivos**.
+Total: **198 archivos**.
 
 ## Estructura
 
@@ -114,6 +114,9 @@ repos/infrastructure/production/proxy/conf.d/cursos.encit.unam.mx.conf
 repos/infrastructure/production/proxy/conf.d/ec.encit.unam.mx.conf
 repos/infrastructure/production/proxy/conf.d/encit.unam.mx.conf
 repos/infrastructure/production/proxy/conf.d/xitle.encit.unam.mx.conf
+repos/infrastructure/production/scripts/encit-certbot-renew.sh
+repos/infrastructure/production/systemd/encit-certbot-renew.service
+repos/infrastructure/production/systemd/encit-certbot-renew.timer
 repos/infrastructure/production/proxy/conf.d/siia.encit.unam.mx.conf
 repos/infrastructure/production/proxy/nginx.conf
 repos/infrastructure/production/proxy/security/headers.conf
