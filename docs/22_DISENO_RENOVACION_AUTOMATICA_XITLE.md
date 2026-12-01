@@ -150,6 +150,18 @@ El script final deberá:
 
 Permisos propuestos: propietario `root:root`, modo `0750` para el script; unidades systemd `root:root`, modo `0644`. El archivo de bloqueo queda bajo `/run/lock`. No se requiere archivo `.env`.
 
+### Artefactos preparados en el repositorio
+
+Los tres artefactos de implementación se añadieron a la rama PR:
+
+- `repos/infrastructure/production/scripts/encit-certbot-renew.sh`: script de renovación, bloqueo, comparación de huella SHA-256, validación de vigencia y recarga condicional.
+- `repos/infrastructure/production/systemd/encit-certbot-renew.service`: unidad `oneshot`, dependiente de Docker y conectividad de red, con tiempo máximo de 20 minutos.
+- `repos/infrastructure/production/systemd/encit-certbot-renew.timer`: comprobación diaria a las 03:17 hora local, con aleatorización de 45 minutos y recuperación de ejecuciones perdidas.
+
+El script usa la imagen Certbot fijada por digest, `--pull never`, red Docker bridge, estado y webroot montados explícitamente, y no monta el socket Docker dentro del contenedor Certbot. Si no cambia la huella del certificado, termina sin recargar Nginx. Si cambia, comprueba vigencia, ejecuta `nginx -t` y sólo entonces solicita `nginx -s reload`.
+
+**Validación realizada sobre el artefacto:** `bash -n` sobre el script preparado: correcto. Las unidades systemd y el comportamiento operativo todavía deben validarse en el host. Los archivos están versionados en GitHub; no se han instalado en `produccion`, no se ha ejecutado el script y el timer no está habilitado.
+
 ## 8. Pruebas previas y resultado de renew --dry-run
 
 ### Prueba de renovación simulada (1-dic-2026)
@@ -214,7 +226,7 @@ La implementación debe documentarse en la rama PR antes de afirmar que existe a
 - Nginx HTTPS activo y validado externamente.
 - Imagen Certbot disponible localmente y fijada por digest.
 - `certbot renew --dry-run --cert-name xitle.encit.unam.mx`: **ejecutado satisfactoriamente el 1-dic-2026, código 0**.
-- Script de renovación/recarga: diseñado, no instalado.
-- Servicio y timer systemd: diseñados, no instalados ni habilitados.
+- Script de renovación/recarga: preparado en la rama PR y validado sintácticamente con `bash -n`; no instalado ni ejecutado en producción.
+- Servicio y timer systemd: preparados en la rama PR; no instalados ni habilitados.
 - Recarga controlada posterior a una renovación: pendiente de prueba.
 - Monitoreo/alerta institucional: pendiente de definir.
