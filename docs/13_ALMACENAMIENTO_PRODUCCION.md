@@ -91,3 +91,16 @@ sdb     65.5T disk                    MR408i-o Gen11
 **Evaluación:** la salida confirma el layout esperado y coincide con el inventario y la distribución de almacenamiento descritos anteriormente: el logical drive SSD de la controladora MR416i-p contiene EFI, raíz ext4 y swap; el logical drive HDD de la MR408i-o contiene una partición ext4 montada en `/data`. No se solicitó ni realizó una nueva prueba de RAID, filesystem, UUID o montaje; esas validaciones ya están descritas en este documento.
 
 **Estado:** layout de bloques confirmado nuevamente. Se conserva la separación prevista: sistema, Docker y datos de baja latencia en SSD; archivos voluminosos y respaldos locales en `/data`. No se modificó particionado, filesystem, RAID ni `/etc/fstab`.
+
+## Confirmación de filesystems montados (1-dic-2026)
+
+En una inspección de sólo lectura del servidor de producción, el administrador compartió df -hT, findmnt y lsblk. Se confirmó:
+
+| Punto de montaje | Dispositivo | Filesystem | Tamaño reportado | Disponible |
+|---|---|---|---:|---:|
+| / | /dev/sda2 | ext4 | 415G | 392G |
+| /data | /dev/sdb1 | ext4 | 66T | 62T |
+
+findmnt confirmó ambos montajes activos: / desde /dev/sda2 y /data desde /dev/sdb1. lsblk identificó /dev/sda como logical drive de la controladora HPE MR416i-p Gen11 y /dev/sdb como logical drive de la HPE MR408i-o Gen11; /dev/sda1 contiene EFI y /dev/sda3 swap.
+
+**Evaluación:** la separación de almacenamiento prevista está presente: sistema, Docker, base de datos y configuración en SSD; archivos OJS y respaldos en /data. Esta inspección no valida SMART/estado de RAID, UUID, restauración de respaldos ni rendimiento. No se modificaron montajes, particiones ni permisos.
