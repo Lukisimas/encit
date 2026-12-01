@@ -448,3 +448,25 @@ Estado posterior reportado:
 **Conclusión:** el script y las unidades del monitor están instalados y las unidades pasaron la validación systemd en el host real. La ejecución manual verificó satisfactoriamente las comprobaciones locales de renovación, vigencia del certificado, proxy y HTTPS/TLS. No se realizó renovación, recarga ni reinicio de Nginx. El timer de monitoreo no se habilitó; su calendario está preparado, pero no existe todavía supervisión periódica automática. La renovación automática existente permanece habilitada y activa, sin cambios.
 
 **Límites:** la comprobación HTTPS del monitor es local al host y no sustituye una prueba de disponibilidad pública. La respuesta 503 no representa un fallo TLS; indica que el upstream OJS aún no está desplegado en producción. No se ha configurado alerta externa: el journal continúa siendo el canal de registro.
+
+
+### Activación del timer de supervisión en producción (1-dic-2026)
+
+Tras autorización expresa del administrador, se habilitó e inició el timer de supervisión mediante:
+
+```bash
+systemctl enable --now encit-certbot-monitor.timer
+```
+
+Resultado reportado por el administrador:
+
+- Código de salida: `0`.
+- Systemd creó el enlace `/etc/systemd/system/timers.target.wants/encit-certbot-monitor.timer` hacia la unidad instalada.
+- `encit-certbot-monitor.timer`: `LoadState=loaded`, `ActiveState=active`, `UnitFileState=enabled`.
+- Próxima ejecución mostrada por `systemctl list-timers`: miércoles 2-dic-2026 a las 05:33:40 CST.
+- `LastTriggerUSec` vacío: el timer aún no había disparado el servicio al momento de la comprobación.
+- `encit-certbot-renew.timer` permaneció `enabled` y `active`; no se modificó su programación.
+
+**Conclusión:** la supervisión local de renovación y HTTPS quedó habilitada para ejecución periódica diaria. La primera ejecución está programada para el 2-dic-2026 a las 05:33:40 CST, según la salida de systemd, que incorpora el retraso aleatorio configurado. La activación del timer no había producido todavía una ejecución del servicio: no se reportó `LastTriggerUSec`. La ejecución manual satisfactoria descrita en la sección anterior es la única prueba operativa del monitor hasta este momento.
+
+**Estado vigente:** tanto `encit-certbot-monitor.timer` como `encit-certbot-renew.timer` están habilitados y activos. El monitor no renueva certificados ni recarga/reinicia Nginx; sólo realiza las comprobaciones locales descritas anteriormente y registra el resultado en el journal. No se ha configurado un canal de alerta externo. Las afirmaciones históricas de las secciones anteriores que indicaban que el timer de monitoreo estaba deshabilitado corresponden al estado previo a esta activación y quedan superadas por este registro.
