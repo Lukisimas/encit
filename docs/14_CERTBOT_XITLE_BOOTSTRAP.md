@@ -267,3 +267,12 @@ En la inspección de sólo lectura del host de producción recibida el 1-dic-202
 **Estado:** no se ha instalado Certbot, no se ha emitido el certificado y no existe aún una renovación automática configurada. La inspección no realizó cambios.
 
 La guía de emisión usa actualmente Certbot en contenedor y desafío HTTP-01 standalone, que requiere disponer temporalmente del puerto TCP/80. La automatización deberá contemplar ese conflicto con el proxy: detenerlo de forma segura, ejecutar certbot renew, restaurar el proxy incluso ante error y validar/recargar Nginx sólo cuando corresponda. Antes de implementar ese mecanismo deben quedar comprobados DNS público, NAT y acceso entrante TCP/80. No se debe confundir el requisito de renovación automática con una implementación ya instalada.
+## Autorización para preparar el proxy inverso de producción (1-dic-2026)
+
+El administrador autorizó preparar el proxy inverso en el host `produccion` (`10.129.101.2`). La autorización cubre el trabajo de preparación del proxy; no autoriza desplegar OJS/MariaDB, cambiar DNS, modificar reglas de OPNsense ni emitir todavía el certificado público.
+
+Antes de instalar, crear o iniciar el servicio se requiere inspeccionar el estado actual del host: directorios y archivos Compose existentes, red Docker `encit_prod_edge`, redes/rutas que pudieran solaparse, puertos TCP 80/443, configuración del firewall local y reglas de publicación existentes. La configuración debe mantener la base de datos sin puertos publicados y utilizar la red perimetral de producción.
+
+El certificado Let's Encrypt y su renovación automática siguen pendientes. No iniciar un listener público HTTP/HTTPS ni solicitar el certificado hasta validar la configuración del proxy, el mecanismo HTTP-01 y la ruta entrante desde Internet. El resultado DNS observado hasta ahora es A `132.247.168.166`; para AAAA no se observó respuesta AAAA y PowerShell mostró únicamente el SOA de `unam.mx` en Authority, sin exponer RCODE.
+
+**Estado de ejecución:** autorización recibida; inspección previa pendiente. No se afirma que el proxy esté instalado, configurado o iniciado.
