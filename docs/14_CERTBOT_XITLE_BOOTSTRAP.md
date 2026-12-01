@@ -292,3 +292,16 @@ Se recibió una inspección de sólo lectura en `produccion` (`10.129.101.2`):
 **Evaluación y límites:** la red perimetral prevista ya existe y está vacía; no es necesario crearla de nuevo. La coincidencia de `172.18.0.0/16` con la red perimetral TEST se produce en hosts distintos y, por sí sola, no demuestra un conflicto de enrutamiento; deben evitarse rutas/peering entre ambas redes y revisar rutas institucionales antes de conectar redes. El contador IPAM reporta tres IPs en uso aunque no hay contenedores adjuntos, por lo que conviene aclararlo con `docker network inspect`/estado de bridge antes de depender de IPs estáticas; no es evidencia de contenedores activos.
 
 **Siguiente paso controlado:** preparar los archivos Compose y Nginx del proxy sin iniciar el contenedor ni publicar puertos todavía. La configuración inicial deberá permitir validar HTTP-01 por webroot y servir únicamente el challenge/una respuesta temporal hasta que exista el certificado; activar HTTPS y redirección HTTP→HTTPS sólo después de emitir y validar el certificado. No se modificaron reglas de firewall/NAT ni se iniciaron servicios durante esta inspección.
+## Segunda inspección previa del proxy de producción (1-dic-2026)
+
+Se recibió la siguiente salida adicional de sólo lectura:
+
+- `docker image ls --digests` no mostró imágenes locales; `nginx:1.30.4` no existe localmente (`No such image`). Por tanto, el proxy no puede arrancar todavía con esa referencia sin obtener primero la imagen desde un registro y verificar su identidad/digest.
+- `/srv/encit/platform/production` es `root:root` con permisos `0755`; `letsencrypt` es `root:root` con permisos `0700`.
+- `/` está en `/dev/sda2` ext4, 415G, 392G disponibles; `/data` está en `/dev/sdb1` ext4, 66T, 62T disponibles. Ambos montajes aparecen presentes.
+- La tabla de rutas muestra `172.18.0.0/16` únicamente en `br-89d355392b31` (linkdown), además de la red institucional `10.129.101.0/28` y la ruta por defecto vía `10.129.101.1`. No aparecen rutas para `172.19.0.0/16`, `172.20.0.0/16` o `172.21.0.0/16`.
+- `nft list ruleset` refleja las tablas Docker administradas por `iptables-nft`: `INPUT ACCEPT`, `FORWARD DROP`, cadenas `DOCKER-USER` vacía y reglas de aislamiento entre interfaces Docker. La tabla NAT sólo contiene las reglas MASQUERADE de `172.17.0.0/16` y `172.18.0.0/16`; las cadenas de publicación Docker están vacías. No se observan reglas NAT de publicación para puertos 80/443.
+
+**Decisión de preparación:** mantener `encit_prod_edge` y no modificar firewall/NAT manualmente. Antes de crear el proxy debe obtenerse la imagen `nginx:1.30.4` desde un registro accesible y registrar/verificar su digest. La configuración inicial se diseñará para HTTP en puerto 80 y para servir el challenge ACME mediante webroot compartido con Certbot; este método evita tener que detener Nginx para cada renovación, a diferencia del modo standalone descrito como alternativa en la guía anterior. HTTPS/443 y la redirección a HTTPS quedarán deshabilitados hasta que exista un certificado válido. La accesibilidad entrante desde Internet y la ruta NAT siguen sin estar demostradas.
+
+**Estado:** únicamente inspecciones. No se descargaron imágenes, no se crearon archivos, no se publicaron puertos, no se tocaron reglas de firewall/NAT y no se iniciaron servicios.
