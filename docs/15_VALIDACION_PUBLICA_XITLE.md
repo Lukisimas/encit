@@ -277,3 +277,23 @@ No se modificó ningún servicio ni configuración.
 
 
 **Cierre de la inspección de listeners:** queda confirmado que el único servicio TCP en escucha es SSH en el puerto 22, tanto en IPv4 como en IPv6. Los puertos HTTP/80 y HTTPS/443 no tienen listeners en este momento. Esta condición es esperada antes de instalar el proxy y no constituye por sí misma un fallo de NAT.
+
+## Nueva prueba externa desde PowerShell y resultado no concluyente (1-dic-2026)
+
+El administrador repitió la comprobación desde Windows PowerShell. La consulta nslookup xitle.encit.unam.mx 1.1.1.1 agotó el tiempo de espera en los intentos reportados y no obtuvo respuesta del resolver 1.1.1.1. Este resultado no permite confirmar ni refutar el registro A: puede reflejar falta de respuesta/acceso al resolver desde esa estación y no demuestra por sí solo que el DNS público esté incorrecto.
+
+Las pruebas HTTP/HTTPS no llegaron a ejecutarse. En PowerShell, curl se resolvió al alias Invoke-WebRequest, que no acepta los parámetros de curl (-4 -I --connect-timeout); además, la barra invertida final usada para continuar línea no es el continuador de línea de PowerShell. La URL de la línea siguiente se interpretó como un comando independiente y produjo error.
+
+Por tanto, **no hay resultado nuevo de conectividad TCP/80 o TCP/443 ni de respuesta HTTP/HTTPS** a partir de esta sesión. No debe registrarse como puerto cerrado, timeout de conexión al servidor ni fallo de NAT.
+
+Para repetir correctamente en PowerShell, usar comandos nativos:
+
+- Resolve-DnsName xitle.encit.unam.mx -Type A -Server 1.1.1.1
+- Resolve-DnsName xitle.encit.unam.mx -Type A -Server 8.8.8.8
+- Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Server 1.1.1.1
+- Test-NetConnection xitle.encit.unam.mx -Port 80
+- Test-NetConnection xitle.encit.unam.mx -Port 443
+
+Para consultar cabeceras HTTP con el ejecutable curl real, usar curl.exe en una sola línea, por ejemplo: curl.exe -4 -I --connect-timeout 8 http://xitle.encit.unam.mx/. La ausencia actual de listeners 80/443 en producción ya está registrada; las pruebas TCP sólo podrán validar el recorrido hasta el servidor cuando el proxy tenga listeners activos.
+
+No se modificaron DNS, OPNsense, firewall ni servicios del servidor.
