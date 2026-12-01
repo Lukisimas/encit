@@ -340,3 +340,8 @@ El administrador ejecutó `Resolve-DnsName xitle.encit.unam.mx -Type AAAA -Serve
 El registro A permanece confirmado mediante Google Public DNS como `132.247.168.166`, TTL 7200. Las pruebas TCP/80 y TCP/443 desde la red externa anterior fallaron, pero en el host aún no había listeners de esos puertos. No se atribuye el fallo a NAT/firewall sin prueba posterior con proxy escuchando.
 
 No se modificaron DNS, red ni servicios.
+### Repetición detallada de la consulta AAAA
+
+Se repitió la consulta con `-DnsOnly -NoHostsFile` y se expandió la salida mediante `Format-List *`. PowerShell devolvió únicamente un objeto `QueryType: SOA`, `Name: unam.mx`, `Section: Authority`, `PrimaryServer: ns1.unam.mx`, `Administrator: dns.unam.mx`, serial `2026113006` y TTL 300. No apareció ningún objeto AAAA ni un objeto en la sección Answer.
+
+La salida detallada tampoco expone el RCODE DNS. Por tanto, se mantiene la conclusión conservadora: no se observó un registro AAAA para `xitle.encit.unam.mx`; el resultado es compatible con NODATA, pero no permite afirmar explícitamente que el RCODE fue `NOERROR`. No se modificó DNS ni infraestructura.
