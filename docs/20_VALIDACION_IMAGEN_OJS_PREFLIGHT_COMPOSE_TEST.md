@@ -1609,3 +1609,48 @@ La recreación exclusiva de `web` queda pendiente de autorización operativa exp
 - [ ] Recrear exclusivamente `web`, previa autorización.
 - [ ] Validar imagen aplicada, HTTPS y estabilidad posterior.
 - [ ] Probar carga controlada y persistencia de documentos.
+
+### 45.7. Recreación exclusiva de web y validación funcional posterior (30-nov-2026)
+
+Con autorización operativa expresa se recreó exclusivamente el servicio `web` de OJS TEST. Antes de la operación se comprobó que la etiqueta `encit/revista:ojs-3.5.0-6-test` apuntara a la imagen construida y validada en la sección 45.5, y que Compose fuera válido.
+
+#### Imagen aplicada y estado de persistencia
+
+- Imagen aplicada al contenedor `encit-revista-test-web-1`: `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`; coincide con el ID esperado.
+- Contenedor web: `running` después de la recreación.
+- Bind mount de `/var/www/html/config.inc.php`: origen persistente `/srv/encit/data/revista/test/config/config.inc.php`, con `RW=false`.
+- Configuración OJS persistente: `installed = On`.
+- MariaDB: `running`, `healthy`; no se recreó.
+
+#### Validación Apache y recorrido HTTP/HTTPS
+
+Después de la recreación se ejecutaron las comprobaciones siguientes:
+
+| Prueba | Resultado |
+|---|---|
+| `apache2ctl -t` dentro del contenedor web | `Syntax OK` |
+| HTTPS a `https://xitle.test.encit.unam.mx/` | `HTTP=200` |
+| Verificación TLS con CA interna | `TLS_VERIFY=0` (correcta) |
+| HTTP a `http://xitle.test.encit.unam.mx/` | `HTTP=301` hacia la URL HTTPS |
+| Contenedor web | `Up` |
+| Contenedor MariaDB | `Up (healthy)` |
+
+La validación se realizó con la CA interna, sin desactivar la verificación TLS. La respuesta HTTP 200 confirma que OJS atiende solicitudes a través del proxy después de aplicar la nueva imagen; la redirección 301 conserva HTTPS.
+
+#### Alcance y pendientes
+
+La recreación se limitó al servicio `web`. No se recreó MariaDB, no se modificaron los volúmenes ni el archivo de configuración y no se alteró PROD. La nueva imagen queda aplicada en TEST y se valida el funcionamiento HTTP/HTTPS, la sintaxis de Apache y la conservación de la configuración instalada en sólo lectura.
+
+Esta validación no incluye una carga documental ni una comprobación de persistencia de archivos subidos. Tampoco acredita que los cambios locales del Dockerfile/INI estén publicados en el repositorio de aplicación Gitea `encit/revista`; no se informó commit ni push de esos cambios.
+
+- [x] Verificar que la etiqueta local corresponde a la imagen validada.
+- [x] Validar Compose antes de recrear.
+- [x] Recrear exclusivamente el servicio `web`.
+- [x] Confirmar el ID de imagen aplicado y el estado `running`.
+- [x] Confirmar que `config.inc.php` conserva su origen persistente y `RW=false`.
+- [x] Confirmar `installed = On`.
+- [x] Confirmar que MariaDB permanece `running (healthy)` sin recrearse.
+- [x] Validar sintaxis Apache.
+- [x] Validar HTTPS HTTP 200 con verificación TLS correcta y HTTP 301 hacia HTTPS.
+- [ ] Realizar una carga controlada de documento y verificar su persistencia en `/srv/encit/data/revista/test/files`.
+- [ ] Publicar los cambios de Dockerfile/INI en el repositorio de aplicación Gitea mediante el flujo aprobado.
