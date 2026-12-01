@@ -340,3 +340,16 @@ La inspección adicional de la imagen reportó:
 
 **Interpretación:** la imagen descargada corresponde a Linux sobre AMD64, compatible con la arquitectura reportada para el host. El entrypoint ejecuta el script oficial de inicialización de la imagen y el proceso predeterminado mantiene Nginx en primer plano. Estos metadatos no sustituyen la validación de configuración, volúmenes, red ni funcionamiento del proxy.
 
+## Preparación versionada del proxy Nginx para HTTP-01 (1-dic-2026)
+
+Se prepararon en la rama documental del PR #1 los siguientes archivos de producción:
+
+- `repos/infrastructure/production/docker-compose.yml`: servicio Nginx fijado a la imagen local `nginx:1.30.4@sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c`; publicación prevista únicamente de TCP/80; montaje de configuración en sólo lectura; webroot ACME montado en sólo lectura dentro de Nginx; conexión a la red externa existente `encit_prod_edge`.
+- `repos/infrastructure/production/proxy/nginx.conf`: configuración base con ocultamiento de versión, límite de carga de 256 MiB y logs de acceso/error.
+- `repos/infrastructure/production/proxy/conf.d/xitle.encit.unam.mx.conf`: vhost HTTP de `xitle.encit.unam.mx`; responde al desafío `/.well-known/acme-challenge/` desde `/var/www/certbot`, devuelve HTTP 503 para el resto del sitio durante la fase preparatoria y rechaza hostnames no configurados con 444.
+
+La configuración no monta aún el estado de Certbot en Nginx, no habilita TLS/443 ni redirige HTTP a HTTPS. Esto evita que Nginx dependa de archivos de certificado inexistentes y mantiene el sitio fuera de servicio hasta completar el despliegue autorizado de OJS y la emisión/validación del certificado. Certbot deberá montar el mismo webroot con permisos de escritura; el proxy sólo lo lee.
+
+**Límite de ejecución:** los archivos se actualizaron en GitHub, rama `docs/storage-xitle-hostnames`, como plantillas versionadas. Aún no se han creado en el host `produccion`, no se ha ejecutado `docker compose config` ni `nginx -t`, no se ha creado ni iniciado el contenedor, y no se ha publicado realmente TCP/80. El Compose declara el mapeo 80:80, que sólo tendrá efecto cuando se autorice y ejecute la creación del contenedor. No se modificaron firewall, NAT, DNS ni OPNsense.
+
+**Próxima etapa:** transferir estos archivos al host mediante creación controlada, crear el directorio webroot ACME, validar la configuración con la imagen Nginx local y `docker compose config`, y revisar los permisos. No ejecutar `docker compose up` hasta autorización expresa y validación de acceso entrante/NAT.
