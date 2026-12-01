@@ -137,7 +137,7 @@ Ruta propuesta: `/usr/local/sbin/encit-certbot-renew.sh`.
 El script final deberá:
 
 - Usar Bash estricto (`set -Eeuo pipefail`) y rutas absolutas.
-- Verificar que Docker, Docker Compose, OpenSSL y `flock` estén disponibles.
+- Verificar que Docker, el plugin Docker Compose, OpenSSL, `flock`, `sed` y `date` estén disponibles.
 - Comprobar que los directorios de estado/webroot y el certificado existan.
 - Adquirir un bloqueo exclusivo, por ejemplo `/run/lock/encit-certbot-renew.lock`.
 - Capturar la huella SHA-256 del certificado hoja antes de la renovación.
@@ -161,6 +161,10 @@ Los tres artefactos de implementación se añadieron a la rama PR:
 El script usa la imagen Certbot fijada por digest, `--pull never`, red Docker bridge, estado y webroot montados explícitamente, y no monta el socket Docker dentro del contenedor Certbot. Si no cambia la huella del certificado, termina sin recargar Nginx. Si cambia, comprueba vigencia, ejecuta `nginx -t` y sólo entonces solicita `nginx -s reload`.
 
 **Validación realizada sobre el artefacto:** `bash -n` sobre el script preparado: correcto. Las unidades systemd y el comportamiento operativo todavía deben validarse en el host. Los archivos están versionados en GitHub; no se han instalado en `produccion`, no se ha ejecutado el script y el timer no está habilitado.
+
+**Revisión previa de materialización en producción (1-dic-2026):** los tres archivos copiados al directorio de trabajo del host no coincidían en tamaño con los artefactos versionados. `bash -n` sobre el script copiado terminó con código 0. `systemd-analyze verify` informó que `ExecStart=/usr/local/sbin/encit-certbot-renew.sh` no era ejecutable porque el archivo aún no estaba instalado en esa ruta; por ello, esta ejecución no permite declarar validada la unidad de servicio. `systemd-analyze calendar` reconoció `*-*-* 03:17:00`. No se instalaron archivos ni se habilitó el timer.
+
+El script versionado se corrigió para comprobar explícitamente las dependencias `date` y `docker compose version`, además de `docker`, `openssl`, `flock` y `sed`. Antes de instalar, se debe volver a materializar esta versión y comprobar su SHA-256, ejecutar `bash -n` y validar ambas unidades después de proporcionar temporalmente el ejecutable esperado o una vez instalado el script, sin habilitar el timer.
 
 ## 8. Pruebas previas y resultado de renew --dry-run
 
