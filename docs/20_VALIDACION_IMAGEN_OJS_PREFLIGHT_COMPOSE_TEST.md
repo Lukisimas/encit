@@ -1563,3 +1563,49 @@ No se modificó PROD. Tampoco se creó commit ni se publicó el Dockerfile o el 
 - [ ] Confirmar que MariaDB permanece `healthy` y que el montaje de `config.inc.php` continúa en sólo lectura.
 - [ ] Validar HTTPS y estabilidad de OJS después de recrear `web`.
 - [ ] Realizar una carga controlada y verificar la persistencia del documento.
+
+
+
+### 45.6. Inspección de precondiciones para recrear el servicio web TEST (30-nov-2026)
+
+Se repitió la inspección de sólo lectura utilizando `sudo`, porque los archivos de despliegue mantienen permisos restrictivos y no son legibles por la cuenta ordinaria `administrador`.
+
+#### Protección de archivos y validación de Compose
+
+La identidad de la sesión fue UID/GID `1000:1000`, con pertenencia al grupo `docker`. Se confirmaron los permisos:
+
+| Archivo | Propietario | Modo |
+|---|---|---:|
+| `deploy/testing/.env` | `root:root` | `0600` |
+| `deploy/testing/compose.yaml` | `root:root` | `0640` |
+
+La lectura directa de ambos archivos por `administrador` falló con `Permission denied`. No se modificaron propietarios ni permisos. La inspección de configuración se repitió con privilegios y `docker compose --env-file .env -f compose.yaml config -q` terminó con **Compose válido**. No se registró ni compartió el contenido de `.env`.
+
+#### Estado de los servicios antes de la recreación
+
+La salida de Compose y Docker Inspect confirmó:
+
+| Elemento | Resultado observado |
+|---|---|
+| MariaDB | `running`, `healthy`; imagen fijada `mariadb:11.8.9` por digest |
+| Servicio web | `running`; imagen actualmente aplicada `sha256:06caf89717dc92dd7d2e0e5543fd19ab7cc260d76acbc5f19ce4a06c5d778824` |
+| Imagen nueva construida | `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`; aún no aplicada al contenedor |
+| Bind mount de configuración | Origen `/srv/encit/data/revista/test/config/config.inc.php`; `RW=false` |
+| Archivo persistente | `www-data:www-data`, modo `0640` |
+
+La inspección confirma que la configuración instalada continúa montada en sólo lectura y que MariaDB está saludable. No se leyó ni documentó el contenido sensible de `config.inc.php`.
+
+#### Decisión operativa
+
+Esta consulta fue exclusivamente de lectura. No se ejecutó `docker compose up`, no se recreó ni reinició ningún servicio, no se modificó la base de datos y no se alteró la persistencia. El servicio web permanece asociado a la imagen anterior; la nueva imagen con los límites PHP validados está disponible localmente y lista para una recreación controlada.
+
+La recreación exclusiva de `web` queda pendiente de autorización operativa expresa. Después de autorizarla deberán comprobarse el ID de imagen aplicado, el estado saludable de MariaDB, el montaje `RW=false`, la configuración instalada y la disponibilidad HTTPS. La prueba de carga y persistencia de documentos permanece pendiente. PROD no fue consultado ni modificado.
+
+- [x] Confirmar que `.env` conserva `root:root 0600` y `compose.yaml` conserva `root:root 0640`.
+- [x] Validar Compose mediante `sudo` sin relajar permisos.
+- [x] Confirmar MariaDB `running (healthy)`.
+- [x] Confirmar que web aún usa la imagen anterior y que la nueva imagen está construida.
+- [x] Confirmar el origen y modo de sólo lectura del bind mount de configuración.
+- [ ] Recrear exclusivamente `web`, previa autorización.
+- [ ] Validar imagen aplicada, HTTPS y estabilidad posterior.
+- [ ] Probar carga controlada y persistencia de documentos.
