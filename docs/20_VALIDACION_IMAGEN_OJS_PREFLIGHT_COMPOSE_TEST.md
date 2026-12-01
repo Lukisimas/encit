@@ -1452,3 +1452,63 @@ La instalación de OJS TEST quedó completada y el archivo de configuración est
 - [ ] Investigar los avisos de locale `en` y verificar la configuración efectiva de idiomas.
 - [ ] Ajustar los límites PHP de carga (2 MB observados) y validar cargas de documentos.
 - [ ] Validar persistencia funcional de datos y archivos tras un reinicio controlado.
+
+
+### 45.4. Diagnóstico de idiomas y preparación de límites PHP (30-nov-2026)
+
+Después de completar la instalación de OJS TEST y restaurar el montaje de configuración en sólo lectura (sección 45.3), se revisaron los avisos PHP de locale y los límites de carga.
+
+#### Diagnóstico de locale
+
+La configuración persistente de OJS indica:
+
+- config.inc.php: locale = es_MX y connection_charset = utf8.
+- La tabla site reporta primary_locale = es_MX, installed_locales = ["es_MX"] y supported_locales = ["es_MX"].
+- No se encontraron registros de preferencias locale o preferredLocale en user_settings.
+- Las búsquedas de ajustes de idioma en site_settings y journal_settings no devolvieron filas.
+- El directorio de traducción locale/en existe en el código de OJS.
+
+La inspección de lib/pkp/classes/i18n/Locale.php confirmó que setLocale() valida el locale mediante isLocaleValid() e isSupported(). La lista habilitada se obtiene del contexto o, en su defecto, del sitio (_getSupportedLocales()). En TEST, el sitio sólo tiene habilitado es_MX; por ello en no está soportado por la configuración actual y PKP restaura el idioma principal cuando un componente intenta establecerlo.
+
+Los avisos se observaron durante la inicialización del tema predeterminado y DataCite, pero las solicitudes revisadas respondieron HTTP 200. No se modificaron los idiomas, no se habilitó inglés y no se desactivaron plugins. La inspección no determinó qué componente origina inicialmente la selección de en; queda pendiente si se requiere eliminar esos avisos.
+
+#### Límites PHP observados
+
+La imagen en ejecución no carga un php.ini principal. PHP analiza únicamente los archivos de extensiones en /usr/local/etc/php/conf.d. Los valores efectivos observados fueron:
+
+| Parámetro | Valor observado |
+|---|---:|
+| upload_max_filesize | 2M |
+| post_max_size | 8M |
+| memory_limit | 128M |
+| max_execution_time | 0 |
+| max_input_time | -1 |
+| max_file_uploads | 20 |
+
+El proxy Nginx tiene client_max_body_size 256m en su configuración global. El vhost xitle.test.encit.unam.mx no define un límite inferior, por lo que hereda el global. El límite del proxy no restringe la propuesta PHP de 80M para post_max_size.
+
+#### Cambio persistente preparado en el repositorio de aplicación
+
+En el checkout local Gitea encit/revista, rama feature/ojs-3.5-dockerfile, HEAD c8ffebc, se preparó lo siguiente:
+
+- Nuevo archivo docker/php/encit-ojs.ini.
+- El Dockerfile copia el archivo a /usr/local/etc/php/conf.d/zz-encit-ojs.ini después de copiar los archivos conf.d de las extensiones.
+- Valores propuestos: upload_max_filesize=64M, post_max_size=80M, memory_limit=256M, max_execution_time=120, max_input_time=120 y max_file_uploads=20.
+- Se conservaron en el Dockerfile los cambios previos para interpretar X-Forwarded-Proto: https como HTTPS=on en Apache.
+- git diff --check terminó sin errores.
+
+El Dockerfile permanece modificado y docker/php/encit-ojs.ini permanece sin seguimiento en el checkout local. No se creó un commit ni se publicó el cambio en Gitea. La nueva configuración aún no forma parte de la imagen ejecutada: no se reconstruyó la imagen, no se recreó el contenedor web y los límites efectivos continúan siendo los valores observados en la tabla anterior.
+
+#### Alcance y pendientes
+
+No se modificó Nginx, la base de datos, la configuración de idiomas ni PROD. No se reconstruyó ni desplegó la imagen.
+
+- [x] Confirmar los idiomas instalados y habilitados en el sitio OJS TEST.
+- [x] Revisar las validaciones de locale en PKP y acotar el motivo del rechazo de en.
+- [x] Medir los límites PHP efectivos de la imagen.
+- [x] Confirmar que el límite global Nginx permite peticiones de 80M.
+- [x] Preparar un archivo PHP persistente y su instrucción COPY en el Dockerfile local.
+- [ ] Revisar el diff completo y validar la construcción de la imagen OJS con la configuración PHP nueva.
+- [ ] Reconstruir la imagen y comprobar los seis valores efectivos dentro de una instancia de prueba.
+- [ ] Recrear únicamente el servicio web TEST, con autorización operativa, y comprobar estabilidad y HTTPS.
+- [ ] Probar una carga controlada de documento y verificar su persistencia en /srv/encit/data/revista/test/files.
