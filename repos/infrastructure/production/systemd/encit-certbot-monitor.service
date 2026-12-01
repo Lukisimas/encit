@@ -1,0 +1,13 @@
+[Unit]
+Description=Supervisión local del certificado Let's Encrypt y proxy Xitle
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=root
+Group=root
+UMask=0077
+ExecStart=/usr/local/sbin/encit-certbot-monitor.sh
+TimeoutStartSec=2min
