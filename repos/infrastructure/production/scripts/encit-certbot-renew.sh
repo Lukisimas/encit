@@ -25,6 +25,9 @@ for command_name in docker openssl flock sed date; do
     die "No se encuentra el comando requerido: $command_name"
 done
 
+docker compose version >/dev/null 2>&1 ||
+  die "Docker Compose no está disponible mediante el plugin de Docker."
+
 [[ -d "$PROJECT_DIR" ]] || die "No existe el directorio Compose: $PROJECT_DIR"
 [[ -d "$LETSENCRYPT_DIR" ]] || die "No existe el estado de Certbot: $LETSENCRYPT_DIR"
 [[ -d "$WEBROOT_DIR" ]] || die "No existe el webroot ACME: $WEBROOT_DIR"
