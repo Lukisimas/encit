@@ -366,3 +366,33 @@ Después de materializar en el host de producción los archivos de configuració
 **Conclusión:** la definición Compose puede ser interpretada por Docker Compose y la configuración Nginx supera su comprobación sintáctica con la imagen seleccionada. La prueba Nginx se ejecutó aislada, sin red y sin mantener un contenedor de servicio.
 
 **Alcance y pendientes:** estas pruebas no arrancan el proxy, no publican TCP/80, no prueban el challenge HTTP-01 desde Internet, no validan NAT/firewall ni emiten el certificado. Tampoco demuestran que el upstream OJS esté disponible. No se ha ejecutado `docker compose up`; HTTPS/443 y la redirección HTTP→HTTPS permanecen pendientes. No se modificaron DNS, OPNsense ni reglas de firewall/NAT.
+
+
+## Inicio del proxy y validación de acceso HTTP público (1-dic-2026)
+
+Tras recibir autorización expresa del administrador, se inició exclusivamente el servicio `proxy` en el host `produccion`. No se iniciaron OJS, MariaDB ni Certbot y no se modificaron DNS, NAT ni reglas de firewall.
+
+### Validación local en producción
+
+El administrador reportó los siguientes resultados:
+
+- `docker compose config --quiet`: validación previa correcta.
+- `docker compose up -d --no-deps --pull never proxy`: contenedor `encit-production-platform-proxy-1` iniciado correctamente.
+- Estado del servicio: `Up`, con imagen `nginx:1.30.4@sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c`.
+- Publicación Docker: `0.0.0.0:80->80/tcp` y `[::]:80->80/tcp`.
+- El host muestra listeners `docker-proxy` en IPv4 y IPv6 para TCP/80.
+- `docker port` confirma `0.0.0.0:80` y `[::]:80`.
+- La petición HTTP local con Host `xitle.encit.unam.mx` devuelve `503`, respuesta prevista por el vhost preparatorio mientras OJS no esté desplegado.
+- Los logs indican que Nginx completó su inicialización y atendió la petición local con estado 503.
+
+### Validación desde una estación externa
+
+Desde una estación externa con dirección de origen `10.17.82.52`, el administrador reportó:
+
+- `Resolve-DnsName xitle.encit.unam.mx -Type A -Server 8.8.8.8`: respuesta A `132.247.168.166`, TTL 7200.
+- `Test-NetConnection xitle.encit.unam.mx -Port 80`: `TcpTestSucceeded: True`, destino `132.247.168.166:80`.
+- `curl.exe -sS -D - -o NUL http://xitle.encit.unam.mx/`: respuesta `HTTP/1.1 503 Service Temporarily Unavailable`, servidor `nginx`, encabezado `Cache-Control: no-store`.
+
+**Conclusión:** queda validado el recorrido entrante de HTTP/TCP 80 desde la estación externa hasta el proxy Nginx de producción, incluyendo resolución DNS pública, conectividad TCP y respuesta HTTP del vhost. El 503 es intencional y confirma que el proxy atiende la solicitud; no representa una validación de la aplicación OJS.
+
+**Alcance:** el proxy permanece iniciado y TCP/80 publicado. Esta prueba no valida HTTPS/443, emisión ni renovación de Certbot, el challenge ACME, ni el upstream OJS. No se desplegaron OJS/MariaDB/Certbot ni se modificaron DNS, OPNsense, NAT o reglas de firewall. La publicación declarada de IPv6 en Docker (`[::]:80`) no constituye por sí sola una prueba de conectividad IPv6 pública.
