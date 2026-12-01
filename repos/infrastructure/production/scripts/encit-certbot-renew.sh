@@ -20,7 +20,7 @@ die() {
   exit 1
 }
 
-for command_name in docker openssl flock sed; do
+for command_name in docker openssl flock sed date; do
   command -v "$command_name" >/dev/null 2>&1 ||
     die "No se encuentra el comando requerido: $command_name"
 done
