@@ -342,3 +342,25 @@ Resultado reportado:
 - Timer: `disabled` e `inactive`.
 
 **Conclusión:** se validó en producción la ejecución de extremo a extremo del servicio para el caso en que Certbot determina que el certificado no está próximo a renovación. El script comparó la huella y omitió correctamente la recarga de Nginx. No hubo renovación real, cambio de certificado ni recarga. Tampoco se probó la rama de certificado cambiado (`nginx -t` y recarga graceful). El timer continúa deshabilitado.
+
+
+### Activación del timer systemd en producción (1-dic-2026)
+
+Tras la autorización expresa del administrador, se ejecutó:
+
+```bash
+systemctl enable --now encit-certbot-renew.timer
+```
+
+Resultado reportado:
+
+- Se creó el enlace `/etc/systemd/system/timers.target.wants/encit-certbot-renew.timer` hacia la unidad instalada.
+- `LoadState=loaded`.
+- `ActiveState=active`; estado detallado `active (waiting)`.
+- `UnitFileState=enabled`.
+- Próxima ejecución mostrada por systemd: miércoles 2-dic-2026 a las 03:29:34 CST.
+- Unidad activada por el timer: `encit-certbot-renew.service`.
+- `LastTriggerUSec` vacío; no se había disparado todavía.
+- El servicio `encit-certbot-renew.service` permanecía `inactive`, consistente con una unidad `oneshot` sin ejecución en curso.
+
+**Conclusión:** timer habilitado y activo, esperando su próxima ejecución programada. El comando `enable --now` no ejecutó inmediatamente el servicio. La primera activación queda prevista para la hora indicada por `systemctl list-timers`; el horario incluye el retraso aleatorio configurado. La ejecución automática aún no ha sido observada.
