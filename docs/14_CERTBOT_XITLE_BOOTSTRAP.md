@@ -305,3 +305,10 @@ Se recibió la siguiente salida adicional de sólo lectura:
 **Decisión de preparación:** mantener `encit_prod_edge` y no modificar firewall/NAT manualmente. Antes de crear el proxy debe obtenerse la imagen `nginx:1.30.4` desde un registro accesible y registrar/verificar su digest. La configuración inicial se diseñará para HTTP en puerto 80 y para servir el challenge ACME mediante webroot compartido con Certbot; este método evita tener que detener Nginx para cada renovación, a diferencia del modo standalone descrito como alternativa en la guía anterior. HTTPS/443 y la redirección a HTTPS quedarán deshabilitados hasta que exista un certificado válido. La accesibilidad entrante desde Internet y la ruta NAT siguen sin estar demostradas.
 
 **Estado:** únicamente inspecciones. No se descargaron imágenes, no se crearon archivos, no se publicaron puertos, no se tocaron reglas de firewall/NAT y no se iniciaron servicios.
+## Validación de conectividad saliente a Docker Hub (1-dic-2026)
+
+En `produccion`, `getent ahosts registry-1.docker.io` y `getent ahosts auth.docker.io` devolvieron direcciones IPv4 e IPv6. La petición HTTPS a `https://registry-1.docker.io/v2/` respondió `HTTP=401 TLS_VERIFY=0`.
+
+**Interpretación:** DNS y conectividad HTTPS/TLS al endpoint del Registry funcionan desde el host. El HTTP 401 en `/v2/` es la respuesta esperada del endpoint sin autenticación y confirma que el servicio respondió. Esto no valida aún la descarga de capas ni la autenticación de Docker Hub.
+
+**Siguiente paso:** descargar explícitamente `nginx:1.30.4` en el host y verificar la referencia, ID y digest local antes de crear archivos o iniciar el proxy. No se descargó ninguna imagen durante esta prueba.
