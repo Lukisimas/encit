@@ -1321,3 +1321,44 @@ Esto no significa que OJS esté instalado. La configuración conserva `installed
 - [ ] Completar el asistente de instalación OJS en TEST cuando se autorice.
 - [ ] Validar persistencia de datos y archivos tras reinicio controlado de los servicios.
 - [ ] Mantener PROD sin cambios hasta contar con autorización y un plan de despliegue independiente.
+
+
+### 45.1. Corrección de detección HTTPS detrás del proxy (30-nov-2026)
+
+Después de iniciar OJS se observó que la respuesta HTTPS inicial devolvía un `Location: http://xitle.test.encit.unam.mx/index.php/index/en/install`. La conexión TLS terminaba correctamente en Nginx, que ya enviaba `X-Forwarded-Proto: https` al upstream, pero OJS generaba una URL HTTP.
+
+La inspección del código de OJS 3.5.0.6 en `lib/pkp/classes/core/PKPRequest.php` confirmó que `PKPRequest::getProtocol()` determina el protocolo a partir de `$_SERVER['HTTPS']` y considera HTTPS sólo cuando su valor es `on`. La opción `trust_x_forwarded_for=On` permite confiar en la dirección de cliente reenviada, pero no configura por sí misma la variable `HTTPS` que usa ese método.
+
+#### Cambio aplicado en la imagen TEST
+
+Se modificó el Dockerfile local del repositorio de aplicación OJS, rama `feature/ojs-3.5-dockerfile`, añadiendo una configuración Apache persistente en la etapa runtime:
+
+```apache
+SetEnvIfNoCase X-Forwarded-Proto "^https$" HTTPS=on
+```
+
+La imagen ya habilitaba `setenvif_module`; no fue necesario instalar paquetes ni activar módulos adicionales. Nginx sobrescribe `X-Forwarded-Proto` con `https` en el vhost TLS de TEST, por lo que Apache establece `HTTPS=on` para esas peticiones.
+
+- Se reconstruyó `encit/revista:ojs-3.5.0-6-test`.
+- ID de imagen resultante: `sha256:06caf89717dc92dd7d2e0e5543fd19ab7cc260d76acbc5f19ce4a06c5d778824`.
+- `docker compose config -q` terminó correctamente.
+- Se recreó únicamente el servicio web con `up -d --no-deps --force-recreate web`; MariaDB no se recreó y permaneció `healthy`.
+- `apache2ctl -t` devolvió `Syntax OK` y la configuración quedó habilitada en `/etc/apache2/conf-enabled/ojs-proxy-https.conf`.
+
+#### Validación posterior
+
+Una petición HTTPS a `https://xitle.test.encit.unam.mx/`, usando `curl --cacert` con la CA interna y resolución local forzada, devolvió:
+
+- Estado: `HTTP/2 302`.
+- `TLS_VERIFY=0` (verificación TLS satisfactoria).
+- `Location: https://xitle.test.encit.unam.mx/index.php/index/en/install`.
+
+La URL de redirección ahora conserva HTTPS, corrigiendo el comportamiento anterior. El instalador continúa pendiente: `installed=Off`; no se completó el asistente ni se creó una cuenta administradora. El cambio se aplicó y probó en TEST. No se modificó PROD.
+
+**Estado del código de aplicación:** el cambio se reportó en el Dockerfile del checkout local de Gitea `encit/revista`; no se ha informado un commit ni push de ese cambio al repositorio de aplicación. La documentación de este resultado sí se registra en la rama del PR de GitHub.
+
+- [x] Identificar que PKP deriva el protocolo de `$_SERVER['HTTPS']`.
+- [x] Añadir la traducción controlada de `X-Forwarded-Proto: https` a `HTTPS=on` en Apache.
+- [x] Reconstruir la imagen OJS TEST y recrear sólo el servicio web.
+- [x] Validar sintaxis Apache y la redirección HTTPS sin desactivar la verificación TLS.
+- [ ] Completar el asistente de instalación OJS en TEST con autorización y datos institucionales aprobados.
