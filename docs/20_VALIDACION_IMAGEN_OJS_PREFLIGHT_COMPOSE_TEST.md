@@ -1702,5 +1702,48 @@ No se modificó PROD. No se reinició ningún servicio ni se eliminó el envío 
 - [x] Realizar un envío de prueba desde la interfaz.
 - [x] Confirmar el montaje persistente `/var/ojs-files` → `/srv/encit/data/revista/test/files`.
 - [x] Identificar un PDF reciente en la estructura de archivos de artículos OJS.
-- [ ] Validar que el documento continúa disponible después de un reinicio controlado, previa autorización.
+- [x] Validar que el documento continúa disponible después de recrear exclusivamente el contenedor web.
+- [ ] Evaluar la limpieza del envío y archivo de prueba; no eliminarlos sin autorización.
+
+
+### 45.9. Validación de persistencia tras recrear exclusivamente web (1-dic-2026)
+
+Con autorización operativa para comprobar la persistencia, se registró primero la identidad del PDF de prueba y el estado de los servicios. El archivo observado antes de la prueba fue:
+
+- Ruta: `/srv/encit/data/revista/test/files/journals/1/articles/1/6b0f00833fe4d.pdf`.
+- Tamaño: `26969 bytes`.
+- Propietario: `www-data:www-data`; modo `0644`.
+- Fecha de modificación: `2026-12-01 11:14:43` (hora local del host).
+- SHA-256 previo: `dc663698cc02af0c96b6870b682c2269ce7a35371c69f79b03c31ca7232f4a5b`.
+
+Antes de la operación, Docker reportó el contenedor web en ejecución, la imagen `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`, y el montaje `/var/ojs-files` desde `/srv/encit/data/revista/test/files` con `RW=true`. MariaDB estaba `running (healthy)`.
+
+Se ejecutó Compose con `--no-deps --force-recreate web`, sin recrear dependencias. La salida confirmó la operación sobre el contenedor `encit-revista-test-web-1`; después quedó `Up`. MariaDB continuó `Up 18 hours (healthy)`, por lo que no fue recreada.
+
+#### Verificación posterior
+
+Después de recrear web se comprobó:
+
+| Comprobación | Resultado |
+|---|---|
+| PDF en la ruta persistente | Existe |
+| Tamaño | `26969 bytes`, sin cambio |
+| SHA-256 | `dc663698cc02af0c96b6870b682c2269ce7a35371c69f79b03c31ca7232f4a5b`, idéntico al previo |
+| Montaje `/var/ojs-files` | Mismo origen persistente, `RW=true` |
+| Contenedor web | `Up` después de la recreación |
+| MariaDB | `Up 18 hours (healthy)`, sin recrear |
+| HTTPS | `HTTP=200`, `TLS_VERIFY=0` |
+
+La coincidencia exacta del SHA-256 antes y después demuestra que el mismo archivo sobrevivió a la recreación exclusiva del contenedor web. Junto con el montaje bind persistente, esto valida la persistencia de los archivos privados de OJS TEST frente a la recreación del servicio web. No se afirma que se haya probado la pérdida o recuperación ante fallo del host, pérdida del disco ni restauración desde respaldo.
+
+#### Alcance
+
+La operación se limitó al servicio web OJS TEST. No se recreó MariaDB ni el proxy, no se modificó el archivo PDF, no se eliminó el envío de prueba y no se alteró PROD. La comprobación HTTPS terminó con HTTP 200 y verificación TLS correcta mediante la CA interna.
+
+- [x] Registrar tamaño y SHA-256 del PDF antes de la recreación.
+- [x] Confirmar el bind mount persistente y su modo lectura/escritura.
+- [x] Recrear exclusivamente el servicio web con `--no-deps --force-recreate`.
+- [x] Confirmar que el PDF conserva exactamente el mismo tamaño y SHA-256.
+- [x] Confirmar que MariaDB permanece saludable y no se recrea.
+- [x] Validar HTTPS HTTP 200 con `TLS_VERIFY=0`.
 - [ ] Evaluar la limpieza del envío y archivo de prueba; no eliminarlos sin autorización.
