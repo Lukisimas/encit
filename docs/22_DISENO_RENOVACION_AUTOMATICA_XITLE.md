@@ -264,3 +264,19 @@ Los blobs Git de las unidades también se verificaron contra la rama: servicio `
 El script local pasó `bash -n` con código 0. Las unidades systemd aún no tienen validación satisfactoria: `systemd-analyze verify` se ejecutó antes de instalar el ejecutable y reportó que no existía `/usr/local/sbin/encit-certbot-renew.sh`. El calendario `*-*-* 03:17:00` sí fue reconocido por `systemd-analyze calendar`.
 
 **Estado operativo:** los archivos sólo están materializados en el directorio de trabajo. No se han instalado en `/usr/local/sbin` ni en `/etc/systemd/system`; no se ha ejecutado el script y el timer permanece deshabilitado. La validación de las unidades deberá hacerse con el ejecutable disponible en una raíz temporal de prueba o tras una instalación expresamente autorizada, sin habilitar el timer.
+
+
+### Resultado de validación temporal de unidades systemd (1-dic-2026)
+
+Se intentó validar las unidades en una raíz temporal con un ejecutable sustituto en la ruta `ExecStart`, sin instalar ni ejecutar el script real. `systemd-analyze verify` no pudo completar la comprobación y reportó:
+
+```text
+encit-certbot-renew.service: Failed to create encit-certbot-renew.service/start: Unit sysinit.target not found.
+encit-certbot-renew.timer: Failed to create encit-certbot-renew.timer/start: Unit sysinit.target not found.
+```
+
+La raíz temporal no incluía la unidad base `sysinit.target`, requerida por las dependencias implícitas de systemd. Por ello, el resultado es **inconcluso**: no demuestra un defecto en las unidades de renovación ni permite declararlas válidas. La sesión SSH se cerró al finalizar el intento; no se confirmó de forma independiente el estado del directorio temporal.
+
+Para continuar, repetir la validación con una raíz temporal que incluya las unidades base mínimas necesarias (al menos `sysinit.target`) o validar contra el árbol de unidades del sistema, sin iniciar ni habilitar el timer. No usar el script real como ejecutable sustituto ni invocar el servicio durante esta validación.
+
+**Aclaración de registros anteriores:** la tabla de hashes local/PR de la sección precedente prevalece sobre la frase anterior que indicaba que la coincidencia byte a byte seguía pendiente. La comparación SHA-256 de los tres artefactos sí se completó y los tres valores coincidieron exactamente.
