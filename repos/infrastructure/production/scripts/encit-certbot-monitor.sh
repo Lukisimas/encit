@@ -47,7 +47,8 @@ elif ! openssl x509 -in "$CERT_FILE" -checkend "$WARN_SECONDS" -noout >/dev/null
 else
   log "Certificado en disco con más de 30 días de vigencia."
 fi
-expiry="$(openssl x509 -in "$CERT_FILE" -noout -enddate | cut -d= -f2-)"
+expiry_line="$(openssl x509 -in "$CERT_FILE" -noout -enddate)"
+expiry="${expiry_line#*=}"
 log "Expiración del certificado: $expiry."
 
 # El proxy debe seguir ejecutándose.
