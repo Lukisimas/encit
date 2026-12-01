@@ -325,3 +325,20 @@ Estado posterior reportado:
 - `systemctl is-enabled encit-certbot-renew.timer`: `disabled`.
 
 **Conclusión:** script y unidades instalados; propietarios y modos verificados; systemd recargado y unidades cargadas/validadas en el host real. El timer permanece deshabilitado y no se ha ejecutado el servicio. Por tanto, no se ha probado aún la ejecución operativa de la renovación ni la recarga de Nginx. No se realizaron cambios al certificado ni a los contenedores.
+
+
+### Prueba controlada del servicio de renovación (1-dic-2026)
+
+El administrador inició manualmente una sola ejecución mediante `systemctl start encit-certbot-renew.service`, sin habilitar el timer.
+
+Resultado reportado:
+
+- Código de `systemctl start`: `0`.
+- Certbot procesó `/etc/letsencrypt/renewal/xitle.encit.unam.mx.conf` y respondió `Certificate not yet due for renewal`; el certificado vence el 2027-03-01 y no se intentó renovación.
+- El script registró: `El certificado no cambió; no se requiere recarga de Nginx.`
+- Systemd registró `Deactivated successfully` y `Finished`.
+- Huella SHA-256 anterior y posterior idéntica: `A4:90:3E:D6:D4:E7:77:B1:4B:FF:47:84:00:AF:3E:71:42:AA:68:64:82:F5:B0:10:55:CD:95:10:E4:F7:C7:19`.
+- Fechas del certificado antes y después sin cambio: `notBefore=Dec 1 18:39:14 2026 GMT`, `notAfter=Mar 1 18:39:13 2027 GMT`.
+- Timer: `disabled` e `inactive`.
+
+**Conclusión:** se validó en producción la ejecución de extremo a extremo del servicio para el caso en que Certbot determina que el certificado no está próximo a renovación. El script comparó la huella y omitió correctamente la recarga de Nginx. No hubo renovación real, cambio de certificado ni recarga. Tampoco se probó la rama de certificado cambiado (`nginx -t` y recarga graceful). El timer continúa deshabilitado.
