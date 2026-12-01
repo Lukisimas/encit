@@ -1397,3 +1397,58 @@ El cambio es temporal y sólo corresponde a TEST. No se modificó PROD. No se do
 - [ ] Completar el asistente OJS TEST.
 - [ ] Restaurar `read_only: true` y validar el montaje de sólo lectura.
 - [ ] Validar instalación, persistencia y HTTPS después de completar el asistente.
+
+
+### 45.3. Instalación completada y cierre del montaje de configuración en TEST (1-dic-2026)
+
+Se completó el asistente web de instalación de OJS 3.5.0-6 en TEST. La comprobación posterior del archivo persistente confirmó `installed = On` en `/srv/encit/data/revista/test/config/config.inc.php`. No se registraron credenciales de administrador ni valores secretos de la configuración.
+
+#### Restauración de sólo lectura
+
+Después de confirmar que la instalación quedó registrada, se respaldó el manifiesto Compose:
+
+- Respaldo: `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml.bak-postinstall-20261130-182409`.
+- Se restauró exclusivamente `read_only: true` en el bind mount de `config.inc.php`.
+- `docker compose --env-file .env -f compose.yaml config -q`: correcto.
+- Se recreó únicamente el servicio `web` mediante `up -d --no-deps --force-recreate web`.
+- Docker Inspect confirmó el origen persistente `/srv/encit/data/revista/test/config/config.inc.php` y `RW=false`.
+- La consulta posterior confirmó `installed = On`.
+- MariaDB no se recreó; permaneció `Up (healthy)`. El contenedor web quedó `Up`.
+
+#### Validación funcional posterior
+
+Tras esperar a que el contenedor web estabilizara, se obtuvieron estos resultados:
+
+| Prueba | Resultado |
+|---|---|
+| MariaDB | `Up (healthy)` |
+| OJS web | `Up` |
+| HTTPS a `https://xitle.test.encit.unam.mx/` | `HTTP=200` |
+| Verificación TLS de curl con CA interna | `TLS_VERIFY=0` (correcta) |
+| HTTP en puerto 80 | `HTTP=301` hacia HTTPS |
+
+Los logs muestran solicitudes correctas del panel administrativo y de recursos estáticos, con respuestas HTTP 200. Esto confirma que OJS continúa atendiendo solicitudes detrás del proxy después de restaurar el montaje de sólo lectura.
+
+#### Observaciones pendientes
+
+En los logs Apache/PHP aparecieron avisos repetidos:
+
+`InvalidArgumentException: Invalid/unsupported locale "en", default locale restored`
+
+Se observaron durante la carga del tema predeterminado y del plugin DataCite. Las solicitudes correspondientes terminaron con HTTP 200; por tanto, el aviso no impidió la respuesta observada, pero queda pendiente investigar por qué OJS intenta resolver la locale `en` cuando el instalador mostraba Spanish (Mexico) (`es_MX`) como idioma principal. No se modificaron las locales ni se deshabilitaron plugins durante esta validación.
+
+Durante el asistente también se reportó un límite máximo de carga de archivos de 2 MB. Queda pendiente revisar y ajustar, mediante un cambio controlado de la configuración PHP de la imagen, `upload_max_filesize` y `post_max_size` antes de validar la carga de documentos. No se aplicó ese ajuste en esta fase.
+
+#### Alcance y estado
+
+La instalación de OJS TEST quedó completada y el archivo de configuración está montado en sólo lectura. Se validaron la persistencia del indicador `installed`, la salud de MariaDB, la disponibilidad del contenedor web y el recorrido HTTP/HTTPS por el proxy con verificación TLS activa. No se inició ni modificó PROD. No se modificó ni publicó código en el repositorio de aplicación Gitea `encit/revista`.
+
+- [x] Completar el asistente web OJS TEST.
+- [x] Confirmar `installed = On` en la configuración persistente.
+- [x] Restaurar `read_only: true` en el bind mount de configuración.
+- [x] Recrear únicamente el servicio web y confirmar `RW=false`.
+- [x] Confirmar que MariaDB permanece `healthy`.
+- [x] Validar HTTPS HTTP 200 con verificación TLS y HTTP 301 hacia HTTPS.
+- [ ] Investigar los avisos de locale `en` y verificar la configuración efectiva de idiomas.
+- [ ] Ajustar los límites PHP de carga (2 MB observados) y validar cargas de documentos.
+- [ ] Validar persistencia funcional de datos y archivos tras un reinicio controlado.
