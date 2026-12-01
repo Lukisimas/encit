@@ -234,3 +234,16 @@ La implementación debe documentarse en la rama PR antes de afirmar que existe a
 - Servicio y timer systemd: preparados en la rama PR; no instalados ni habilitados.
 - Recarga controlada posterior a una renovación: pendiente de prueba.
 - Monitoreo/alerta institucional: pendiente de definir.
+
+
+**Inspección de formato de los archivos materializados (1-dic-2026):** el administrador confirmó que los tres archivos de trabajo están codificados como texto UTF-8, sin caracteres CR y sin BOM UTF-8. El script se identifica como Bash y conserva la marca de ejecutable en el archivo; las unidades son texto UTF-8. Tamaños y SHA-256 observados en el host:
+
+| Archivo | Bytes | SHA-256 observado |
+|---|---:|---|
+| `scripts/encit-certbot-renew.sh` | 3160 | `4869b3a09616019e354d7165ebe807f44be5ffed9f348e01b7b2802db82bd54d` |
+| `systemd/encit-certbot-renew.service` | 306 | `cb3ff930eb3bcf1e814c6a78b151ad8f17c5a1457da8997aee1ca0a9e040946b` |
+| `systemd/encit-certbot-renew.timer` | 235 | `10cce15c1e3a6ffd03e62400e8eda334aefbaa2cdc450a293aca0399a7413728` |
+
+La versión actualizada del script pasó `bash -n` con código 0 y se comprobó que incluye `date` entre las dependencias requeridas y ejecuta `docker compose version` como preflight. Los SHA-256 y tamaños anteriores son evidencia de los archivos locales; todavía no se ha demostrado que las unidades locales coincidan byte por byte con los blobs de GitHub. La ausencia de CR/BOM descarta esos formatos como explicación de las diferencias de tamaño, pero no identifica por sí sola su causa.
+
+**Estado operativo sin cambios:** los tres archivos continúan sin instalarse en sus destinos; el servicio no se ha validado satisfactoriamente con `systemd-analyze verify` porque `ExecStart` apunta al script aún no instalado; el timer no está habilitado ni activo. No se ejecutó la renovación ni se recargó/reinició Nginx.
