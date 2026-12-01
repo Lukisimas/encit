@@ -1512,3 +1512,54 @@ No se modificó Nginx, la base de datos, la configuración de idiomas ni PROD. N
 - [ ] Reconstruir la imagen y comprobar los seis valores efectivos dentro de una instancia de prueba.
 - [ ] Recrear únicamente el servicio web TEST, con autorización operativa, y comprobar estabilidad y HTTPS.
 - [ ] Probar una carga controlada de documento y verificar su persistencia en /srv/encit/data/revista/test/files.
+
+
+### 45.5. Reconstrucción y validación de límites PHP en imagen OJS TEST (30-nov-2026)
+
+Se revisaron íntegramente el Dockerfile y `docker/php/encit-ojs.ini` del checkout local del repositorio de aplicación Gitea `encit/revista`, rama `feature/ojs-3.5-dockerfile`, HEAD `c8ffebc`. La revisión confirmó que la instrucción COPY incorpora el INI persistente en `/usr/local/etc/php/conf.d/zz-encit-ojs.ini`, después de copiar la configuración PHP de las extensiones. También se comprobó que se conserva la regla Apache que traduce `X-Forwarded-Proto: https` a `HTTPS=on`.
+
+#### Construcción reproducible con contexto mínimo
+
+La primera ejecución no pudo consultar Docker porque la cuenta `administrador` no pertenecía al grupo `docker`. Se verificó que el daemon estaba activo y que el socket era `root:docker`; se agregó la cuenta al grupo mediante `usermod -aG docker administrador` y, tras abrir una nueva sesión, `docker version` confirmó Docker Engine `29.7.2`.
+
+Para evitar incluir archivos de entorno o secretos del checkout en el contexto de construcción, se transmitieron únicamente `Dockerfile` y `docker/php/encit-ojs.ini` mediante un tar a `docker build -`. La construcción terminó correctamente en 71.8 segundos y actualizó la etiqueta local `encit/revista:ojs-3.5.0-6-test`.
+
+- ID de imagen: `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+- Tamaño: 297,989,492 bytes.
+- Fecha de creación reportada: `2026-11-30T19:00:43.658074101-06:00`.
+- Digest del manifiesto exportado por BuildKit: `sha256:2875532d70b0b8640ed2e4a7e6fdab36bc946d94656cebae903e041bd8f83b28`.
+- `apache2ctl -t`: `Syntax OK`.
+
+#### Validación de parámetros PHP en Apache
+
+La primera consulta se realizó con PHP CLI y mostró `max_execution_time=0` y `max_input_time=-1`. Como esos valores no representan necesariamente el SAPI Apache, no se consideraron evidencia suficiente. Se inició un contenedor temporal sin volúmenes ni conexión a redes de aplicación, se consultaron los parámetros por HTTP mediante PHP bajo Apache y se eliminó el contenedor al terminar.
+
+Los seis valores efectivos obtenidos fueron:
+
+| Parámetro | Valor efectivo en Apache |
+|---|---:|
+| `upload_max_filesize` | `64M` |
+| `post_max_size` | `80M` |
+| `memory_limit` | `256M` |
+| `max_execution_time` | `120` |
+| `max_input_time` | `120` |
+| `max_file_uploads` | `20` |
+
+La discrepancia inicial queda explicada por la diferencia entre la consulta CLI y la consulta HTTP bajo Apache; la segunda es la validación pertinente para las solicitudes de OJS. El contenedor temporal fue eliminado correctamente.
+
+#### Estado operativo y alcance
+
+La imagen nueva quedó construida y validada a nivel de imagen y de configuración PHP/Apache. **Todavía no se ha recreado el contenedor OJS TEST en ejecución**: el servicio web continúa asociado a la imagen anterior hasta que se autorice la operación. MariaDB no se modificó ni recreó. No se realizó una prueba de carga de documentos, por lo que la aceptación funcional de cargas y su persistencia siguen pendientes.
+
+No se modificó PROD. Tampoco se creó commit ni se publicó el Dockerfile o el INI en Gitea; los cambios del repositorio de aplicación siguen siendo locales según el estado reportado. Esta sección registra la validación en la rama documental del PR de GitHub.
+
+- [x] Revisar el Dockerfile y el INI completos.
+- [x] Construir la imagen usando un contexto mínimo que excluye los archivos `.env`.
+- [x] Confirmar identidad y tamaño de la nueva imagen.
+- [x] Validar sintaxis de Apache.
+- [x] Consultar los seis límites PHP mediante HTTP bajo Apache.
+- [x] Eliminar el contenedor temporal de validación.
+- [ ] Recrear únicamente el servicio web TEST, previa autorización operativa.
+- [ ] Confirmar que MariaDB permanece `healthy` y que el montaje de `config.inc.php` continúa en sólo lectura.
+- [ ] Validar HTTPS y estabilidad de OJS después de recrear `web`.
+- [ ] Realizar una carga controlada y verificar la persistencia del documento.
