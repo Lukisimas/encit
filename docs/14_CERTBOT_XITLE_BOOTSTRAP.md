@@ -408,3 +408,22 @@ Se descargó `certbot/certbot:latest` y se registró su identidad para uso repro
 El preflight externo del challenge se completó con HTTP 200 y cuerpo exacto. No se detuvo ni recreó el proxy; no se ejecutó Certbot `certonly` ni `renew`; no se emitió certificado ni se configuró HTTPS/443 o renovación automática.
 
 **Estado:** preparado el procedimiento HTTP-01 webroot y validada públicamente la ruta del challenge. La emisión real permanece pendiente de autorización y ejecución explícitas.
+
+
+## Emisión real del certificado Let's Encrypt (1-dic-2026)
+
+El administrador ejecutó Certbot en contenedor, fijado por digest, mediante **HTTP-01 webroot** para `xitle.encit.unam.mx`. La operación terminó con código de salida `0` y Certbot informó `Successfully received certificate`.
+
+Validaciones reportadas en producción:
+
+- Certbot guardó el certificado en `/etc/letsencrypt/live/xitle.encit.unam.mx/fullchain.pem` y la llave privada en `/etc/letsencrypt/live/xitle.encit.unam.mx/privkey.pem`.
+- Las pruebas `test -s` confirmaron que ambos archivos existen y no están vacíos.
+- Sujeto: `CN=xitle.encit.unam.mx`.
+- Emisor: Let's Encrypt, `YE2`.
+- SAN: `DNS:xitle.encit.unam.mx`.
+- Vigencia X.509 reportada en UTC: desde `2026-12-01 18:39:14 GMT` hasta `2027-03-01 18:39:13 GMT`.
+- El proxy `encit-production-platform-proxy-1` permaneció `Up` y publicando únicamente TCP/80 durante la emisión y al finalizar.
+
+**Conclusión:** la validación ACME de Let's Encrypt y la emisión real del certificado público quedaron completadas mediante webroot, sin detener Nginx. La llave privada permanece en el almacenamiento protegido de Certbot y no se incorpora al repositorio.
+
+**Alcance y pendientes:** esta emisión no habilita por sí misma HTTPS/443. El proxy continúa con la configuración HTTP preparatoria; todavía falta montar el estado/certificado en Nginx, preparar y validar el vhost TLS, publicar TCP/443 y comprobar HTTPS desde una estación externa. No se ha ejecutado `renew --dry-run` ni se ha configurado renovación automática. OJS y MariaDB de producción no se iniciaron en esta etapa.
