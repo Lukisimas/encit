@@ -1362,3 +1362,38 @@ La URL de redirección ahora conserva HTTPS, corrigiendo el comportamiento anter
 - [x] Reconstruir la imagen OJS TEST y recrear sólo el servicio web.
 - [x] Validar sintaxis Apache y la redirección HTTPS sin desactivar la verificación TLS.
 - [ ] Completar el asistente de instalación OJS en TEST con autorización y datos institucionales aprobados.
+
+
+### 45.2. Habilitación temporal de escritura de config.inc.php para el instalador (30-nov-2026)
+
+La inspección del código del instalador PKP confirmó que la instalación necesita persistir cambios en `config.inc.php`: `lib/pkp/classes/install/Installer.php` invoca `ConfigParser::writeConfig()` y `lib/pkp/classes/install/PKPInstall.php` establece `installed=On`. El archivo estaba montado en el contenedor web como sólo lectura (`RW=false`), por lo que el asistente no podría guardar la configuración final.
+
+#### Cambio temporal aplicado en TEST
+
+Se modificó exclusivamente la opción del bind mount de `/var/www/html/config.inc.php` en `deploy/testing/compose.yaml`, de `read_only: true` a `read_only: false`. Los demás volúmenes no se modificaron.
+
+- Respaldo del Compose previo: `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml.bak-preinstall-20261130-180357`.
+- `docker compose --env-file .env -f compose.yaml config -q`: correcto.
+- Se recreó únicamente el servicio `web` mediante `up -d --no-deps --force-recreate web`.
+- Docker Inspect confirmó que el montaje de configuración quedó con `RW=true`.
+- La prueba de escritura como usuario `www-data` sobre `/var/www/html/config.inc.php` terminó correctamente.
+- MariaDB no se recreó y permaneció `Up (healthy)`.
+- Al finalizar la consulta, el contenedor web aparecía `Up`; la salida se obtuvo inmediatamente después de iniciarlo.
+
+#### Estado y controles pendientes
+
+La escritura se habilitó para permitir que el instalador guarde la configuración y cambie `installed` a `On`. **Esto no significa que OJS esté instalado**: no se ha ejecutado ni completado el asistente y no se ha creado una cuenta administradora.
+
+Antes de abrir y completar el instalador se debe mantener el acceso administrativo restringido y no compartir contraseñas ni secretos. Tras finalizar la instalación se debe volver a montar `config.inc.php` con `read_only: true`, recrear únicamente el servicio web y comprobar `RW=false`, los permisos del archivo, `installed=On`, la conexión a MariaDB y la respuesta HTTPS a través del proxy.
+
+El cambio es temporal y sólo corresponde a TEST. No se modificó PROD. No se documentan valores de `.env` ni contenido sensible de `config.inc.php`.
+
+- [x] Inspeccionar el código PKP y confirmar que el instalador escribe `config.inc.php`.
+- [x] Confirmar que el montaje original impedía la escritura (`RW=false`).
+- [x] Respaldar el Compose antes de cambiar el montaje.
+- [x] Habilitar temporalmente escritura sólo en el bind mount de configuración.
+- [x] Validar Compose, recrear únicamente `web` y comprobar escritura como `www-data`.
+- [x] Confirmar que MariaDB permaneció `healthy`.
+- [ ] Completar el asistente OJS TEST.
+- [ ] Restaurar `read_only: true` y validar el montaje de sólo lectura.
+- [ ] Validar instalación, persistencia y HTTPS después de completar el asistente.
