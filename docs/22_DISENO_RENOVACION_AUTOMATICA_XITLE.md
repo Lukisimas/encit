@@ -296,3 +296,32 @@ Código systemd-analyze: 0
 **Conclusión:** la sintaxis y la estructura de las unidades `encit-certbot-renew.service` y `encit-certbot-renew.timer` pasan la validación de `systemd-analyze verify` en esa raíz temporal, con las dependencias auxiliares descritas. Esto no equivale a una prueba de instalación en el árbol systemd real del host, ni valida la ejecución del script, el funcionamiento de Docker/Certbot, la renovación o la recarga de Nginx.
 
 La sesión SSH se cerró con `logout` después de reportarse el código 0. No se reportaron errores adicionales. No se instalaron archivos en `/usr/local/sbin` o `/etc/systemd/system`, no se ejecutó el servicio y el timer no se habilitó.
+
+
+### Instalación de script y unidades systemd en producción (1-dic-2026)
+
+El administrador ejecutó la instalación de los tres archivos en el host `produccion`. Antes de instalar, los SHA-256 de los tres archivos fuente coincidieron con los valores de referencia documentados:
+
+- Script `encit-certbot-renew.sh`: `4869b3a09616019e354d7165ebe807f44be5ffed9f348e01b7b2802db82bd54d`.
+- Unidad `encit-certbot-renew.service`: `cb3ff930eb3bcf1e814c6a78b151ad8f17c5a1457da8997aee1ca0a9e040946b`.
+- Unidad `encit-certbot-renew.timer`: `10cce15c1e3a6ffd03e62400e8eda334aefbaa2cdc450a293aca0399a7413728`.
+
+No existían archivos previos en las rutas de destino. Se creó el directorio de respaldo vacío de archivos previos `/root/encit-systemd-backup-20261201-164316`, con modo 0700.
+
+Rutas y permisos verificados:
+
+| Destino | Propietario | Modo |
+|---|---|---:|
+| `/usr/local/sbin/encit-certbot-renew.sh` | `root:root` | `0750` |
+| `/etc/systemd/system/encit-certbot-renew.service` | `root:root` | `0644` |
+| `/etc/systemd/system/encit-certbot-renew.timer` | `root:root` | `0644` |
+
+Después de la instalación se ejecutó `systemctl daemon-reload` y `systemd-analyze verify` sobre las dos unidades instaladas en sus rutas definitivas. Ambos comandos terminaron sin errores. `systemctl show` informó `LoadState=loaded` y las rutas esperadas para el servicio y el timer.
+
+Estado posterior reportado:
+
+- `encit-certbot-renew.service`: `inactive`.
+- `encit-certbot-renew.timer`: `inactive`.
+- `systemctl is-enabled encit-certbot-renew.timer`: `disabled`.
+
+**Conclusión:** script y unidades instalados; propietarios y modos verificados; systemd recargado y unidades cargadas/validadas en el host real. El timer permanece deshabilitado y no se ha ejecutado el servicio. Por tanto, no se ha probado aún la ejecución operativa de la renovación ni la recarga de Nginx. No se realizaron cambios al certificado ni a los contenedores.
