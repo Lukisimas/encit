@@ -312,3 +312,17 @@ En `produccion`, `getent ahosts registry-1.docker.io` y `getent ahosts auth.dock
 **Interpretación:** DNS y conectividad HTTPS/TLS al endpoint del Registry funcionan desde el host. El HTTP 401 en `/v2/` es la respuesta esperada del endpoint sin autenticación y confirma que el servicio respondió. Esto no valida aún la descarga de capas ni la autenticación de Docker Hub.
 
 **Siguiente paso:** descargar explícitamente `nginx:1.30.4` en el host y verificar la referencia, ID y digest local antes de crear archivos o iniciar el proxy. No se descargó ninguna imagen durante esta prueba.
+
+## Descarga y verificación local de la imagen Nginx (1-dic-2026)
+
+El administrador ejecutó la descarga de `nginx:1.30.4` en el host de producción y posteriormente inspeccionó la imagen local. Resultado reportado:
+
+- Referencia: `nginx:1.30.4`.
+- ID local: `sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c`.
+- RepoDigest: `nginx@sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c`.
+- Uso de disco reportado por Docker: 252 MB.
+- Tamaño de contenido reportado: 68.9 MB.
+
+**Interpretación:** la imagen Nginx está disponible localmente en producción y su ID/digest quedaron identificados. Esto elimina la dependencia de descargar esa referencia al crear el contenedor, pero no valida todavía su configuración, arquitectura/plataforma objetivo, ni el funcionamiento del proxy.
+
+**Alcance:** no se creó ni inició ningún contenedor, no se publicaron puertos y no se modificaron reglas de firewall/NAT. El certificado público y la ruta entrante desde Internet siguen pendientes.
