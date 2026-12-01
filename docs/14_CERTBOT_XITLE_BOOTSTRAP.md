@@ -427,3 +427,28 @@ Validaciones reportadas en producción:
 **Conclusión:** la validación ACME de Let's Encrypt y la emisión real del certificado público quedaron completadas mediante webroot, sin detener Nginx. La llave privada permanece en el almacenamiento protegido de Certbot y no se incorpora al repositorio.
 
 **Alcance y pendientes:** esta emisión no habilita por sí misma HTTPS/443. El proxy continúa con la configuración HTTP preparatoria; todavía falta montar el estado/certificado en Nginx, preparar y validar el vhost TLS, publicar TCP/443 y comprobar HTTPS desde una estación externa. No se ha ejecutado `renew --dry-run` ni se ha configurado renovación automática. OJS y MariaDB de producción no se iniciaron en esta etapa.
+
+
+## Preparación de HTTPS en Nginx (1-dic-2026)
+
+Tras la emisión real del certificado, se preparó en la rama PR la configuración para habilitar TLS en el proxy de producción. Estos cambios documentales/configurativos todavía requieren materialización y validación en el host antes de considerarse desplegados.
+
+Cambios preparados:
+
+- `repos/infrastructure/production/docker-compose.yml`: publica TCP/443 además de TCP/80 y monta `./letsencrypt` en `/etc/letsencrypt` como sólo lectura. El estado privado de Certbot no se copia al repositorio.
+- `repos/infrastructure/production/proxy/conf.d/xitle.encit.unam.mx.conf`: conserva HTTP-01 en `/.well-known/acme-challenge/`, redirige el resto de HTTP a HTTPS y configura TLS 1.2/1.3 para `xitle.encit.unam.mx`. El vhost HTTPS devuelve temporalmente HTTP 503 mientras OJS no esté desplegado.
+- El vhost TLS configura HSTS sólo para el hostname, sin `includeSubDomains`.
+- Se mantiene la imagen Nginx fijada por digest y los montajes de configuración como sólo lectura.
+
+### Aplicación controlada en producción
+
+Antes de recrear el proxy, comprobar que los archivos del certificado existen en el host, que el directorio de estado está montado y que Nginx puede leer la cadena y la llave. Validar primero Compose y la sintaxis de Nginx con los montajes reales. Sólo entonces recrear el servicio proxy; no iniciar OJS ni MariaDB como parte de este cambio.
+
+Después del despliegue, comprobar:
+- Contenedor proxy `Up`, publicación TCP/80 y TCP/443.
+- `nginx -t` exitoso.
+- HTTP redirige a HTTPS, excepto el endpoint HTTP-01 que continúa sirviendo tokens.
+- HTTPS presenta el certificado correcto, con SAN `xitle.encit.unam.mx` y cadena de confianza válida desde una estación externa.
+- El vhost HTTPS devuelve 503 hasta que la aplicación OJS sea desplegada; este estado es intencional.
+
+**Estado al preparar esta sección:** los cambios de Compose y vhost se encuentran en la rama documental PR, pero aún no se ha reportado su aplicación en el host. No se debe afirmar que TCP/443 o HTTPS están activos hasta completar las pruebas locales y externas. No se ha probado renovación `renew --dry-run` ni configurado renovación automática.
