@@ -326,3 +326,17 @@ El administrador ejecutó la descarga de `nginx:1.30.4` en el host de producció
 **Interpretación:** la imagen Nginx está disponible localmente en producción y su ID/digest quedaron identificados. Esto elimina la dependencia de descargar esa referencia al crear el contenedor, pero no valida todavía su configuración, arquitectura/plataforma objetivo, ni el funcionamiento del proxy.
 
 **Alcance:** no se creó ni inició ningún contenedor, no se publicaron puertos y no se modificaron reglas de firewall/NAT. El certificado público y la ruta entrante desde Internet siguen pendientes.
+
+### Metadatos de plataforma y arranque
+
+La inspección adicional de la imagen reportó:
+
+- Sistema operativo: `linux`.
+- Arquitectura: `amd64`.
+- Variante: vacía/no especificada.
+- Usuario configurado en la imagen: vacío (sin `USER` explícito).
+- Entry point: `/docker-entrypoint.sh`.
+- Comando predeterminado: `nginx -g 'daemon off;'`.
+
+**Interpretación:** la imagen descargada corresponde a Linux sobre AMD64, compatible con la arquitectura reportada para el host. El entrypoint ejecuta el script oficial de inicialización de la imagen y el proceso predeterminado mantiene Nginx en primer plano. Estos metadatos no sustituyen la validación de configuración, volúmenes, red ni funcionamiento del proxy.
+
