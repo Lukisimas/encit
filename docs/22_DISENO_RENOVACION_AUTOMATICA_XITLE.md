@@ -403,3 +403,48 @@ Para la respuesta HTTP se aceptan los códigos 200 y 503: el 503 es actualmente 
 - La comprobación del servicio de renovación usa el resultado persistente de systemd; el journal debe revisarse para investigar contexto y mensajes de fallo.
 
 **Conclusión:** queda preparado un diseño de supervisión local independiente de la renovación, con umbrales explícitos y sin acciones correctivas automáticas. Su instalación y activación requieren validación separada y autorización operativa. La automatización de renovación existente permanece habilitada y sin cambios.
+
+
+### Instalación y prueba manual del monitor en producción (1-dic-2026)
+
+Después de materializar los tres artefactos de supervisión en `/srv/encit/platform/production`, el administrador verificó que los contenidos coincidían byte por byte con los archivos de la rama PR mediante `git hash-object`:
+
+| Archivo fuente | Git blob SHA |
+|---|---|
+| `scripts/encit-certbot-monitor.sh` | `98f6ba3df21f81c9d04717e7c7b28e2108aa8ed4` |
+| `systemd/encit-certbot-monitor.service` | `303922ac9069fd081c6cfc328dea8054bfd630c7` |
+| `systemd/encit-certbot-monitor.timer` | `f9234d3a03fc26fc212767fbfced7889bb7a8a16` |
+
+El script pasó `bash -n` con código 0. La primera validación de `systemd-analyze verify` devolvió código 1 porque el ejecutable indicado por `ExecStart` aún no existía en su ruta definitiva; el calendario `*-*-* 05:30:00` fue reconocido y su siguiente elapse reportado fue el 2-dic-2026 a las 05:30 CST.
+
+Tras autorización expresa, se instalaron los archivos en producción:
+
+| Destino | Propietario | Modo | Tamaño |
+|---|---|---:|---:|
+| `/usr/local/sbin/encit-certbot-monitor.sh` | `root:root` | `0750` | 3826 bytes |
+| `/etc/systemd/system/encit-certbot-monitor.service` | `root:root` | `0644` | 305 bytes |
+| `/etc/systemd/system/encit-certbot-monitor.timer` | `root:root` | `0644` | 228 bytes |
+
+Se ejecutó `systemctl daemon-reload`. La validación de las unidades instaladas en sus rutas definitivas con `systemd-analyze verify` terminó con código 0. En ese momento el timer de monitoreo permanecía `disabled` e `inactive`.
+
+#### Ejecución manual controlada
+
+Con autorización expresa, el administrador ejecutó una sola vez `systemctl start encit-certbot-monitor.service`. Resultado reportado:
+
+- `systemctl start`: código 0.
+- Systemd: `Result=success`, `ExecMainCode=0`, `ExecMainStatus=0`, `ActiveState=inactive` al finalizar, consistente con un servicio `oneshot).
+- El timer de renovación fue detectado habilitado y activo, con próxima ejecución reportada para el 2-dic-2026 a las 03:38:17 CST.
+- El resultado persistente de `encit-certbot-renew.service` fue `success`.
+- El certificado en disco tenía más de 30 días de vigencia; expiración reportada: 1-mar-2027 18:39:13 GMT.
+- El contenedor proxy fue detectado en ejecución.
+- La comprobación HTTPS local terminó con `HTTP 503` y `ssl_verify_result=0`: la cadena TLS se validó correctamente y el 503 es el comportamiento previsto mientras OJS no esté desplegado en producción.
+- El journal terminó con `Supervisión finalizada sin fallos críticos` y systemd registró `Deactivated successfully`.
+
+Estado posterior reportado:
+
+- `encit-certbot-monitor.timer`: `disabled`, `inactive`.
+- `encit-certbot-renew.timer`: `enabled`, `active`.
+
+**Conclusión:** el script y las unidades del monitor están instalados y las unidades pasaron la validación systemd en el host real. La ejecución manual verificó satisfactoriamente las comprobaciones locales de renovación, vigencia del certificado, proxy y HTTPS/TLS. No se realizó renovación, recarga ni reinicio de Nginx. El timer de monitoreo no se habilitó; su calendario está preparado, pero no existe todavía supervisión periódica automática. La renovación automática existente permanece habilitada y activa, sin cambios.
+
+**Límites:** la comprobación HTTPS del monitor es local al host y no sustituye una prueba de disponibilidad pública. La respuesta 503 no representa un fallo TLS; indica que el upstream OJS aún no está desplegado en producción. No se ha configurado alerta externa: el journal continúa siendo el canal de registro.
