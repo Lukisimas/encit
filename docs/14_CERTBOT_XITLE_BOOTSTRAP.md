@@ -250,3 +250,20 @@ Esto indica que el script alcanzó su finalización sin reportar errores. La eje
 **Estructura RAID adicional:** existen los directorios de datos de `web`, `siia`, `cursos` y `moodle`; `moodledata` está creado bajo `/data/encit/data/moodle/prod`.
 
 **Conclusión:** la estructura, propietarios y modos reportados coinciden con el diseño del bootstrap. La red externa requerida por los Compose está creada. Esta comprobación no valida conectividad de contenedores ni despliegue de servicios; la red estaba vacía en la inspección. Antes de desplegar, conviene comprobar que `172.18.0.0/16` no se solape con redes Docker existentes, VPN o rutas institucionales. No se iniciaron contenedores ni se modificaron reglas de red.
+
+## Requisito de renovación automática y estado inicial observado (1-dic-2026)
+
+Se reafirma como requisito de producción que el certificado público Let's Encrypt de xitle.encit.unam.mx se renueve automáticamente durante su ciclo de vida, sin depender de una renovación manual cada tres meses. La automatización deberá intentar la renovación con anticipación al vencimiento (los certificados tienen una vigencia aproximada de 90 días; no es necesario esperar al día 90), comprobar el resultado y recargar/reiniciar de forma controlada el proxy para que utilice el certificado renovado.
+
+En la inspección de sólo lectura del host de producción recibida el 1-dic-2026 se observó:
+
+- El directorio /srv/encit/platform/production/letsencrypt existe y tiene propietario root:root, modo 0700.
+- certbot y python3-certbot-nginx no aparecen como paquetes instalados en la consulta dpkg-query.
+- No hay unidades certbot* instaladas ni temporizadores Certbot registrados.
+- Nginx no está instalado/activo como servicio del host (systemctl reportó inactive y not-found).
+- No había contenedores Docker en ejecución ni detenidos.
+- No se encontraron archivos dentro del directorio preparado de Let's Encrypt en la búsqueda realizada.
+
+**Estado:** no se ha instalado Certbot, no se ha emitido el certificado y no existe aún una renovación automática configurada. La inspección no realizó cambios.
+
+La guía de emisión usa actualmente Certbot en contenedor y desafío HTTP-01 standalone, que requiere disponer temporalmente del puerto TCP/80. La automatización deberá contemplar ese conflicto con el proxy: detenerlo de forma segura, ejecutar certbot renew, restaurar el proxy incluso ante error y validar/recargar Nginx sólo cuando corresponda. Antes de implementar ese mecanismo deben quedar comprobados DNS público, NAT y acceso entrante TCP/80. No se debe confundir el requisito de renovación automática con una implementación ya instalada.
