@@ -623,22 +623,27 @@ Se inspeccionó el servicio Jenkins existente en el host TEST sin modificar su c
   - `pipeline-model-definition`: `2.2293.v6e7193cec599`.
   - `git`: `5.11.0`.
   - `credentials-binding`: `728.v902a_273b_8947`.
-  - `workflow-multibranch`: `842.v3a_b_59b_57b_e6e`.
+  - `workflow-multibranch`: `842.v3a_b_59b_57e6`.
 
 La presencia de estos plugins cubre los componentes requeridos por el diseño del Jenkinsfile Declarative, checkout Git, binding de credenciales y soporte Multibranch. Esta inspección no demuestra que exista un job OJS configurado ni que sus credenciales estén creadas, tengan el tipo esperado o dispongan de permisos suficientes.
 
-### Intento de validación del Jenkinsfile
+### Intento inicial de validación y actualización de autenticación
 
-Se copió temporalmente el Jenkinsfile preparado a `/tmp/encit-Jenkinsfile` dentro del contenedor Jenkins. Al solicitar el crumb CSRF, Jenkins respondió HTTP 403 y redirigió a login. La respuesta identificó al solicitante como `anonymous`, sin permiso `hudson.model.Hudson.Read` (implicado por `GenericRead`).
+Se copió temporalmente el Jenkinsfile preparado a `/tmp/encit-Jenkinsfile` dentro del contenedor Jenkins. El primer intento de obtener el crumb CSRF sin autenticación respondió HTTP 403 e identificó al solicitante como `anonymous`, sin permiso `hudson.model.Hudson.Read` (implicado por `GenericRead`). No se envió POST en ese intento.
 
-Por seguridad, al no obtenerse un crumb autenticado, **no se envió el POST al endpoint de validación**. No se intentó eludir CSRF. El archivo temporal se limpió al terminar.
+Posteriormente se confirmó que la cuenta Jenkins `administrador` puede autenticarse: una consulta interactiva a `/api/json` respondió HTTP 200. Una consulta independiente a `/crumbIssuer/api/json`, también con autenticación interactiva, respondió HTTP 200.
+
+En los intentos combinados de validación, la obtención del crumb llegó a funcionar en algunas ejecuciones, pero la petición posterior al endpoint `/pipeline-model-converter/validate` terminó en HTTP 401. En la última ejecución, la llamada a `curl` desde un subproceso Python no solicitó credenciales y devolvió 401. Por tanto, todavía no está demostrado que la autenticación Basic/API token se esté transmitiendo correctamente en la petición POST. Una ejecución anterior falló antes por no encontrar el archivo de encabezado CSRF y produjo HTTP 000; ese resultado tampoco constituye una validación.
+
+El archivo `/tmp/encit-Jenkinsfile` fue comprobado con `test -s` y se confirmó que **sigue presente** en el contenedor. No se ha obtenido una respuesta satisfactoria del validador Declarative.
 
 ### Estado de validación y acciones pendientes
 
-- Jenkins está activo y el endpoint local de login responde.
+- Jenkins está activo; `/api/json` y `/crumbIssuer/api/json` responden HTTP 200 cuando se ejecutan como solicitudes independientes con autenticación interactiva de `administrador`.
 - Los cuatro plugins requeridos están presentes con las versiones indicadas.
-- La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente por falta de autenticación**.
-- Se requiere una identidad autorizada con permiso de lectura y uso del endpoint de validación; después se obtendrá el crumb CSRF de esa misma sesión y se enviará el Jenkinsfile mediante el flujo autenticado normal.
+- La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente**: las solicitudes al endpoint de validación no han completado la autenticación y no hay resultado del parser.
+- El archivo temporal del Jenkinsfile está presente en `/tmp/encit-Jenkinsfile`.
+- El siguiente diagnóstico debe resolver la reutilización de autenticación/API token en la petición POST y conservar el flujo CSRF normal; no se debe desactivar CSRF ni eludir la autenticación.
 - No se creó ni modificó ningún usuario, permiso, credencial o job.
 - No se ejecutó el pipeline, no se hizo build/push y no se desplegaron servicios.
 
