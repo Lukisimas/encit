@@ -120,3 +120,17 @@ descargó la imagen en PROD ni se iniciaron servicios. **Pendiente:** localizar/
 CA interna en PROD, validar TLS y después repetir la descarga autenticada comprobando que
 el ID de imagen sea exactamente
 `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+
+### Resultado de búsqueda de la CA interna en PROD (1-dic-2026)
+
+La búsqueda de solo lectura en `/usr/local/share/ca-certificates` y `/etc/ssl/certs`
+no encontró archivos cuyo nombre contenga `encit` ni certificados cuyo contenido
+contenga el sujeto `ENCiT Internal Root CA`. Además, `stat` confirmó que no existe
+`/usr/local/share/ca-certificates/encit-internal-root-ca.crt`.
+
+Por ello, el error 77 de curl se explica por la ausencia del archivo de CA indicado en
+PROD; aún no se ha probado la validación TLS contra una copia válida de la CA. No se
+instaló ni copió ningún certificado y no se modificó el almacén de confianza del sistema.
+**Pendiente:** obtener la CA interna desde su fuente administrada y verificar su huella/
+identidad antes de instalarla; después ejecutar `update-ca-certificates` y validar HTTPS
+con la cadena de confianza. La descarga autenticada de la imagen continúa pendiente.
