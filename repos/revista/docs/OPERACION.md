@@ -478,3 +478,43 @@ paquetes, no habilitar servicios y no modificar `/etc/resolv.conf` ni
 `/etc/network/interfaces` en esta etapa.
 
 No se realizaron cambios en PROD.
+
+
+### Identificación del mecanismo de red y resolución en PROD (2-dic-2026)
+
+La última inspección de solo lectura confirmó:
+
+- `dhcpcd-base` instala `/usr/sbin/dhcpcd` y sus hooks, entre ellos
+  `20-resolv.conf`; sin embargo, no aparece una unidad de servicio
+  `dhcpcd` en `systemctl list-unit-files`, no se observó proceso
+  `dhcpcd` y `command -v dhcpcd` no encontró el ejecutable en el
+  `PATH` de la sesión. La presencia del binario en el paquete no implica
+  que el cliente esté ejecutándose.
+- `systemd-networkd.service` está `disabled`; no se encontró activo.
+  `networking.service` está habilitado.
+- `/etc/network/interfaces` no pertenece a ningún paquete según
+  `dpkg -S`; es un archivo local `root:root`, modo `0644`, con
+  modificación 12-nov-2026 18:01.
+- `/etc/resolv.conf` tampoco pertenece a ningún paquete; es un archivo
+  ASCII regular. Su SHA-256 observado es
+  `6cadcd213c7cf0f67873ca307aa5196be0c82b2d39e76a95d994f8fd19438238`.
+
+**Conclusión operativa:** la evidencia es consistente con un host que usa
+configuración estática mediante ifupdown, con `/etc/resolv.conf` local y
+residual. No se ha identificado un servicio activo que lo regenere. La
+directiva `dns-nameservers` de ifupdown no está llegando al resolver del
+sistema porque no se ha identificado un integrador DNS activo
+(`resolvconf` o `systemd-resolved`). El hook `resolved` de ifupdown
+pertenece al paquete y sólo actúa cuando `systemd-resolved` está habilitado.
+
+Como alternativa de menor complejidad, se considera mantener
+`/etc/resolv.conf` como archivo estático con el DNS privado de OPNsense
+para VLAN 51 (`10.129.101.1`). Esto permitiría que las consultas internas
+y externas pasen por el resolvedor administrado por ENCiT, siempre que
+Unbound tenga la política de resolución/reenviadores adecuada. Antes de
+aplicar ese cambio se requiere autorización expresa y una última comprobación
+de que no exista un mecanismo externo que sobrescriba el archivo.
+
+No se modificaron archivos, paquetes, servicios, rutas ni configuración de
+red en PROD. No se ha descargado la imagen OJS del Registry ni iniciado
+OJS/MariaDB en PROD.
