@@ -313,3 +313,38 @@ resolvers externos para esos nombres.
 
 No se modificaron archivos de red, resolvers, rutas ni servicios en PROD. Tampoco se
 descargó la imagen OJS del Registry ni se iniciaron contenedores OJS/MariaDB.
+
+
+### Identificación del gestor de red y estado de resolv.conf en PROD (2-dic-2026)
+
+La inspección de solo lectura en `produccion` aportó estos resultados:
+
+- `/etc/resolv.conf` es un archivo regular, no un enlace simbólico; propietario
+  `root:root`, modo `0644`, tamaño 195 bytes. Su fecha de modificación es
+  10-ago-2026 14:13 y no ha cambiado durante las comprobaciones del 2-dic.
+- `networking.service` aparece como `active (exited)`; `systemd-networkd`
+  está `inactive (dead)`. NetworkManager y ConnMan aparecen como unidades
+  `not-found`.
+- `systemd-timesyncd.service` está activo, pero corresponde a sincronización de
+  tiempo, no acredita que gestione DNS.
+- Los paquetes instalados que aparecieron en la búsqueda son `ifupdown` y
+  `dhcpcd-base`. No aparece instalado `resolvconf`, `openresolv` ni
+  `systemd-resolved`.
+- No existe la unidad `dhcpcd.service` y no se observó proceso `dhcpcd` ni
+  `systemd-resolved` en la lista de procesos compartida.
+
+La evidencia apunta a una configuración de red basada en `ifupdown` con
+`networking.service`, mientras que `/etc/resolv.conf` conserva contenido antiguo
+y una cabecera heredada que menciona dhcpcd. La opción `dns-nameservers` declarada
+en `/etc/network/interfaces` no se refleja en el archivo efectivo. Con los datos
+disponibles no se identifica ningún servicio activo que esté actualizando ese archivo;
+tampoco se debe inferir que el paquete `dhcpcd-base` por sí solo esté ejecutando
+un cliente DHCP.
+
+**Pendiente:** inspeccionar los hooks de ifupdown, los scripts de red locales y la
+configuración relacionada con DNS para determinar cómo hacer persistente el uso del
+DNS privado OPNsense de VLAN 51 (`10.129.101.1`). No se debe instalar paquetes,
+reemplazar `/etc/resolv.conf` ni reiniciar la red hasta identificar el mecanismo
+adecuado y planear una validación que preserve el acceso remoto.
+
+No se modificaron archivos, paquetes, servicios ni configuración de red en PROD.
