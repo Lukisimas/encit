@@ -315,3 +315,40 @@ Aclaraciones que sustituyen las instrucciones anteriores de esta nota:
 - El flujo build once/promote many, el digest OCI y la aprobación manual de PROD se mantienen como principios del CI/CD; su implementación depende de completar el diseño técnico y las fases de prueba.
 
 Esta aclaración prevalece sobre las secciones 13 y 14 anteriores cuando exista contradicción. No se hicieron cambios en los servidores ni se desplegó OJS.
+
+
+## 14. Reconciliación con el artefacto OJS construido y publicado (2-dic-2026)
+
+La implementación posterior confirmó una decisión concreta que sustituye los
+placeholders iniciales de este diseño:
+
+- El paquete OJS utilizado es **3.5.0-6**, conforme a la decisión ADR-XTL-01
+  y a la validación del paquete oficial.
+- La imagen se construyó y validó en TEST desde el repositorio de aplicación
+  Gitea `encit/revista`; no se construyó con el Jenkinsfile del repositorio
+  maestro de infraestructura.
+- Se publicó sin reconstrucción bajo
+  `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
+- Digest OCI publicado: `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+  El digest coincide con la imagen validada en TEST y descargada en PROD.
+- La etiqueta local de TEST fue `encit/revista:ojs-3.5.0-6-test`; el tag
+  publicado en Registry omite `-test` intencionalmente. No son versiones
+  diferentes ni se reconstruyó el artefacto para publicarlo.
+
+La revisión del Jenkinsfile operativo en
+`encit/encit-infrastructure` (commit
+`a75ab4ed642f7c890098356790ad822661c37ec5`, SHA-256 del archivo
+`d28761a22b9c8b66f89e815d2ba57db5e5a52484c0a09f814fc4051b2b8e8f14`)
+encontró que aún declara el namespace `encit/ojs` y OJS `3.5.0-5`.
+Es una discrepancia pendiente de alineación del pipeline; no describe el
+origen del artefacto publicado ni invalida el digest ya verificado. El job
+Jenkins productivo de OJS todavía no ha sido creado/configurado ni se ha
+demostrado que haya ejecutado este Jenkinsfile.
+
+La implementación futura debe partir del artefacto y contrato reales:
+namespace `encit/revista`, versión OJS `3.5.0-6`, y promoción del mismo
+digest desde TEST hasta PROD. No se debe reconstruir en PROD ni sustituir el
+namespace por `encit/ojs` sin una publicación y validación explícitas.
+
+**Estado de PROD:** la imagen fue descargada y su ID/digest verificados; no
+se iniciaron contenedores OJS/MariaDB y la aplicación no está desplegada.
