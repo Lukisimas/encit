@@ -544,3 +544,39 @@ ambas clases de nombres.
 **Pendiente de autorización:** respaldar y cambiar `/etc/resolv.conf`
 para que use `10.129.101.1` como resolver del host, seguido de validación
 con `getent`, Docker y HTTPS al Registry. No se ha realizado ese cambio.
+
+
+### Cambio de resolver DNS en PROD (2-dic-2026)
+
+Tras autorización expresa, se respaldó y actualizó únicamente
+`/etc/resolv.conf` en el host `produccion`.
+
+- Antes del cambio, el archivo contenía el dominio de búsqueda
+  `produccion.encit.unam.mx` y los resolvers institucionales
+  `132.248.10.2` y `132.248.204.1`.
+- Se creó el respaldo `/etc/resolv.conf.bak-20261202` mediante
+  `cp -a`. El SHA-256 del archivo original y del respaldo coincidió:
+  `6cadcd213c7cf0f67873ca307aa5196be0c82b2d39e76a95d994f8fd19438238`.
+- El contenido nuevo quedó como:
+
+  ```text
+  search produccion.encit.unam.mx
+  nameserver 10.129.101.1
+  ```
+
+- La comprobación posterior mostró propietario `root:root` y modo
+  `0644`.
+
+El cambio conserva el dominio de búsqueda y establece como único resolver
+del host la interfaz DNS privada de OPNsense en VLAN 51. No se modificaron
+`/etc/network/interfaces`, servicios, paquetes, rutas ni reglas de firewall.
+La prueba anterior confirmó que este resolver responde desde PROD tanto para
+`git.infra.encit.unam.mx` como para nombres públicos
+(`deb.debian.org` y `github.com`).
+
+**Pendiente de validación posterior:** comprobar la resolución normal del
+sistema mediante `getent`, validar HTTPS al Registry con la CA interna y
+repetir la descarga autenticada de la imagen OJS, verificando el digest
+esperado. Hasta completar esas pruebas, no se considera validado el acceso
+del daemon Docker al Registry. No se han iniciado contenedores OJS/MariaDB
+en PROD.
