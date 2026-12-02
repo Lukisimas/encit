@@ -1,21 +1,65 @@
-# Repositorios Gitea
+# Repositorios Gitea y responsabilidades
 
-Organización sugerida `encit`:
+## Repositorios que no deben confundirse
 
-- `infrastructure`
-- `encit-front-end`
-- `encit-back-end`
-- `encit-deploy`
-- `siia`
-- `revista`
-- `cursos`
-- `moodle`
+| Repositorio | Responsabilidad | Archivos principales |
+|---|---|---|
+| Gitea encit/encit-infrastructure | Repositorio maestro y **fuente operativa** de infraestructura. | repos/revista/deploy/{development,testing,production}/, repos/revista/ci/Jenkinsfile, repos/infrastructure/. |
+| Gitea encit/revista | Implementación y construcción de la imagen OJS. | Dockerfile, configuración PHP/Apache y fuentes/scripts propios de OJS. |
+| GitHub Lukisimas/encit | Documentación, evidencias, revisión y espejo de archivos para PR. | docs/, repos/revista/docs/ y copias de manifiestos sujetas a revisión. |
 
-El Container Registry de Gitea usa el mismo hostname:
+El PR #1 de GitHub no actualiza por sí mismo Gitea ni el checkout de Jenkins.
+Una modificación de un archivo en el PR debe considerarse documental/propuesta hasta
+que se aplique y verifique en el repositorio Gitea que consume el pipeline.
 
-- `git.infra.encit.unam.mx/encit/web-frontend`
-- `git.infra.encit.unam.mx/encit/web-backend`
-- `git.infra.encit.unam.mx/encit/siia`
-- `git.infra.encit.unam.mx/encit/ojs`
-- `git.infra.encit.unam.mx/encit/cursos`
-- `git.infra.encit.unam.mx/encit/moodle`
+## Rutas canónicas de Revista Xitle en el repositorio maestro
+
+Estas rutas son relativas a la raíz de encit/encit-infrastructure:
+
+- Compose DEV: repos/revista/deploy/development/docker-compose.yml
+- Compose TEST: repos/revista/deploy/testing/docker-compose.yml
+- Compose PROD: repos/revista/deploy/production/docker-compose.yml
+- Plantillas de entorno: repos/revista/deploy/<entorno>/.env.example
+- Pipeline: repos/revista/ci/Jenkinsfile
+
+En el checkout Jenkins observado en pruebas, la raíz era
+/srv/encit/data/jenkins/home/workspace/prueba-gitea, remoto
+http://gitea:3000/encit/encit-infrastructure.git. La ruta completa del Compose
+PROD era:
+
+/srv/encit/data/jenkins/home/workspace/prueba-gitea/repos/revista/deploy/production/docker-compose.yml
+
+**Contexto de rutas:** desde la raíz del repositorio se antepone repos/revista/;
+desde el subdirectorio repos/revista se usa deploy/. Antes de ejecutar sed,
+sha256sum o git, comprobar el directorio actual con pwd.
+No repetir la búsqueda de ubicación mientras la estructura y pipeline no cambien.
+
+## Regla para revisar la configuración efectiva
+
+1. Identificar el checkout que corresponde al job Jenkins y confirmar remoto, rama y HEAD.
+2. Leer los archivos en repos/revista/deploy/<entorno>/ dentro de ese checkout.
+3. Registrar commit de Gitea, SHA del archivo y, cuando aplique, build/commit que consumió Jenkins.
+4. Comparar con el espejo de GitHub únicamente para documentar diferencias; no asumir que está sincronizado.
+5. Nunca mostrar valores de .env ni copiar secretos al repositorio documental.
+
+No basta con inspeccionar una copia de Compose que tenga el mismo nombre. La fuente
+operativa es el commit de Gitea realmente consumido por Jenkins; el host en ejecución
+sólo puede afirmarse equivalente después de verificar qué commit se desplegó.
+
+## Container Registry
+
+El Registry utiliza el hostname privado git.infra.encit.unam.mx. Las referencias
+de imagen deben documentarse completas (host, namespace, nombre y tag/digest).
+No asumir que encit/ojs y encit/revista son nombres equivalentes: el nombre de
+paquete publicado debe coincidir exactamente con el usado por Compose y Jenkins.
+
+Referencias de ejemplo de otros sistemas:
+
+- git.infra.encit.unam.mx/encit/web-frontend
+- git.infra.encit.unam.mx/encit/web-backend
+- git.infra.encit.unam.mx/encit/siia
+- git.infra.encit.unam.mx/encit/cursos
+- git.infra.encit.unam.mx/encit/moodle
+
+Para Revista Xitle, confirmar la referencia concreta en el Registry y en el Jenkinsfile
+antes de cambiar Compose o promover una imagen.
