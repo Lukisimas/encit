@@ -134,3 +134,20 @@ instaló ni copió ningún certificado y no se modificó el almacén de confianz
 **Pendiente:** obtener la CA interna desde su fuente administrada y verificar su huella/
 identidad antes de instalarla; después ejecutar `update-ca-certificates` y validar HTTPS
 con la cadena de confianza. La descarga autenticada de la imagen continúa pendiente.
+
+### Verificación de la CA interna en TEST (1-dic-2026)
+
+Se inspeccionó en `pruebas` el certificado
+`/usr/local/share/ca-certificates/encit-internal-root-ca.crt`. OpenSSL confirmó:
+
+- Subject e issuer autofirmados: `C=MX, O=UNAM, OU=ENCiT, CN=ENCiT Internal Root CA`.
+- Número de serie: `7F4920035DD0F9A2B014035019770F3DEF61F70A`.
+- Vigencia: 21-ago-2026 22:30:40 GMT a 18-ago-2036 22:30:40 GMT.
+- Huella SHA-256: `C6:62:ED:C2:95:2C:23:50:DC:FC:78:3E:30:76:6E:B4:69:18:6A:B6:57:A6:40:36:84:6C:54:36:66:23:F3:B7`.
+- `openssl x509 -checkend 0`: certificado vigente.
+- Propiedad y permisos: `root:root`, modo `0644`, tamaño 1960 bytes.
+
+Esta huella será la referencia para verificar byte a byte la CA transferida a PROD. La
+inspección no modificó el certificado de TEST ni el almacén de confianza de PROD. La
+transferencia e instalación en PROD aún no se han realizado y requieren autorización
+específica.
