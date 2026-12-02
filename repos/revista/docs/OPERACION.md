@@ -518,3 +518,29 @@ de que no exista un mecanismo externo que sobrescriba el archivo.
 No se modificaron archivos, paquetes, servicios, rutas ni configuración de
 red en PROD. No se ha descargado la imagen OJS del Registry ni iniciado
 OJS/MariaDB en PROD.
+
+
+### Validación de resolución DNS a través de OPNsense desde PROD (2-dic-2026)
+
+Desde PROD se consultó directamente el resolver de VLAN 51
+(`10.129.101.1`) y se obtuvieron respuestas satisfactorias:
+
+- `git.infra.encit.unam.mx A`: `NOERROR`, respuesta autoritativa
+  (`aa`) con `10.129.100.2`.
+- `deb.debian.org A`: `NOERROR`, respuesta recursiva
+  (`rd ra`), con CNAME `debian.map.fastlydns.net` y dirección
+  `199.232.158.132`.
+- `github.com A`: `NOERROR`, respuesta recursiva (`rd ra`) con
+  dirección `140.82.114.3`.
+
+Esto confirma que OPNsense resuelve desde PROD tanto el nombre privado
+del Registry como nombres DNS públicos. El archivo actual
+`/etc/resolv.conf` sigue apuntando a los resolvers institucionales
+`132.248.10.2` y `132.248.204.1`; por ello, la causa del fallo de
+resolución del sistema para `git.infra.encit.unam.mx` sigue siendo la
+configuración local del resolver, no la capacidad de Unbound para resolver
+ambas clases de nombres.
+
+**Pendiente de autorización:** respaldar y cambiar `/etc/resolv.conf`
+para que use `10.129.101.1` como resolver del host, seguido de validación
+con `getent`, Docker y HTTPS al Registry. No se ha realizado ese cambio.
