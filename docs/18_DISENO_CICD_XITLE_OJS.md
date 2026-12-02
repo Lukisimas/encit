@@ -812,3 +812,37 @@ No hay `groovy` ni `java` instalados en el host y no hay imagen Groovy local. La
 - No se hizo commit ni push al repositorio operativo Gitea; los tres archivos continúan modificados sólo en el checkout local.
 
 El preflight `docker info` detectará un agente sin daemon accesible cuando se ejecute el pipeline, pero no sustituye la configuración de una etiqueta de agente dedicada. La configuración Multibranch y las credenciales siguen pendientes de verificación.
+
+## 26. Corrección y validación del almacenamiento persistente OJS en Compose PROD (2-dic-2026)
+
+Se identificó y corrigió una discrepancia entre la ruta de archivos configurada por OJS y el destino del volumen persistente en el Compose de producción.
+
+### Evidencia y corrección
+
+- El Dockerfile de la aplicación, en el commit Gitea `5ecf8c12f2272ebb632bce9e023fedba99ccc55f`, crea y prepara `/var/ojs-files`.
+- El generador `deploy/scripts/generate-config.sh` establece `files_dir = "/var/ojs-files"`.
+- El Compose PROD montaba inicialmente `OJS_FILES_DIR` en `/var/www/ojs-files`, ruta que no coincidía con el contrato de la imagen ni con la configuración generada.
+- Se cambió exclusivamente el destino del montaje a `/var/ojs-files`; la ruta del host se mantiene en `/data/encit/data/revista/prod/files`.
+- El volumen de `config.inc.php` se mantiene como sólo lectura (`:ro`).
+
+### Validación del modelo Compose
+
+Con `docker compose --env-file repos/revista/deploy/production/.env.example -f repos/revista/deploy/production/docker-compose.yml config --quiet` se obtuvo resultado correcto. Además, se exportó el modelo resuelto a JSON y se comprobaron estas condiciones:
+
+- `web`, `worker` y `scheduler` usan la misma referencia de imagen.
+- Los tres servicios montan los archivos OJS en `/var/ojs-files`.
+- Los tres montan `config.inc.php` en `/var/www/html/config.inc.php` como sólo lectura.
+- Sólo `web` está conectado a la red externa `encit_prod_edge`; `worker` y `scheduler` permanecen únicamente en la red interna.
+- La comprobación terminó con `Modelo Compose validado.` y `git diff --check` no reportó errores.
+
+SHA-256 observados en el checkout local Gitea después de la corrección/validación:
+
+- `repos/revista/deploy/production/docker-compose.yml`: `f0bbf9e79b597a36a2d176e09f9f73eeefdb1c60ccf619bedac636badb8cb22b`.
+- `repos/revista/deploy/production/.env.example`: `37163b3814cf4bafb3864039ae0e1a7e6385698c9b533fd9b96dbe568c5eb04e`.
+- `repos/revista/ci/Jenkinsfile`: `9dbad8c470e44f0246e3d307ec5cf59848009894195078c32cb2028e95bcdd4f`.
+
+### Alcance y pendientes
+
+La validación confirma la sintaxis y la estructura del modelo Compose resuelto, no la disponibilidad real de la imagen. El `.env.example` conserva deliberadamente la referencia de ejemplo `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6-REPLACE_WITH_TESTED_TAG`; debe sustituirse por la referencia inmutable de un artefacto cuya promoción haya sido aprobada antes de cualquier despliegue.
+
+No se inició ni recreó ningún contenedor; no se conectó a PROD, no se modificó su almacenamiento y no se ejecutaron migraciones ni pruebas de aplicación. Los tres archivos operativos permanecen modificados únicamente en el checkout local de Gitea, rama `main`, cuyo HEAD local y remoto se verificó en `38537b1fe16d2416c596c72e16f16ef9b81d4992`. No se hizo commit ni push al repositorio operativo.
