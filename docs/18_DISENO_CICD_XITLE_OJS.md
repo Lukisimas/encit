@@ -871,3 +871,61 @@ La referencia usa digest, no una etiqueta mutable. El artefacto corresponde a la
 ### Alcance
 
 La validación corresponde a la configuración Compose y a la coherencia de la referencia de imagen entre los tres servicios. No se inició ni recreó ningún contenedor, no se ejecutó OJS ni MariaDB, no se modificó el host PROD y no se realizaron migraciones o pruebas HTTP. El cambio permanece sin commit ni push en el checkout local de Gitea; la documentación de este PR registra el resultado, pero no publica ni sincroniza los archivos operativos.
+
+
+## 28. Correspondencia commit–digest y contrato del job/agente Jenkins (2-dic-2026)
+
+### Decisión sobre el artefacto candidato
+
+La referencia OCI que quedó fijada en el `.env.example` de PROD en la sección 27:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071
+```
+
+es un artefacto publicado y verificado previamente, pero fue construido desde el commit `c8ffebc` (`Build hardened OJS 3.5.0-6 Docker image`). No contiene los cambios posteriores del commit `5ecf8c12f2272ebb632bce9e023fedba99ccc55f` (`Add proxy HTTPS and PHP upload limits`), que incorpora la detección de HTTPS detrás del proxy y la configuración PHP de límites de carga.
+
+Por tanto, el digest `3ee56246…` **no representa la versión de código más reciente que se pretende promover** y no debe describirse como equivalente al commit `5ecf8c1`. Se conserva como artefacto histórico verificado, pero queda descartado como candidato de promoción de la versión actual.
+
+La versión de código objetivo es la implementación que contiene `5ecf8c1` (o su descendiente vigente al momento de integrar). El flujo acordado es:
+
+1. Actualizar y revisar la rama fuente de `encit/revista`; comprobar su HEAD y los archivos de contrato.
+2. Integrar la implementación mediante el flujo de revisión correspondiente en `encit/revista:main`.
+3. Confirmar que el HEAD de `main` contiene Dockerfile, `docker/php/encit-ojs.ini`, OJS `3.5.0-6` y los cambios de HTTPS/proxy y límites PHP.
+4. Ejecutar el pipeline exclusivamente contra `main`, construir y probar la imagen desde ese checkout, publicarla con etiqueta del SHA completo y registrar el digest OCI resultante.
+5. Descargar y validar ese mismo digest en TEST; sólo después de aprobación explícita podrá fijarse como candidato PROD y promoverse sin reconstrucción.
+
+No se asigna un digest nuevo en esta sección porque todavía no existe evidencia de una imagen construida desde el HEAD integrado en `main`. El valor anterior del `.env.example` debe considerarse referencia histórica pendiente de reemplazo antes de una promoción; no se debe desplegar PROD con él bajo la afirmación de que incluye `5ecf8c1`.
+
+### Contrato requerido para el job Jenkins
+
+El Jenkinsfile vive en el repositorio de infraestructura `encit/encit-infrastructure`, mientras que el código que se construye vive en `encit/revista`. Esta separación debe reflejarse explícitamente en la configuración:
+
+- **Tipo:** Multibranch Pipeline cuyo SCM/script source sea el repositorio de infraestructura y cuyo Jenkinsfile sea `repos/revista/ci/Jenkinsfile`.
+- **Rama autorizada:** sólo la rama `main` del repositorio de infraestructura debe habilitar la publicación. El guard `BRANCH_NAME == 'main'` corresponde a esa rama del job; no demuestra por sí mismo qué commit de aplicación se construye.
+- **Checkout de aplicación:** el Jenkinsfile debe seguir solicitando explícitamente `encit/revista:main`, registrar el SHA completo obtenido y construir desde el directorio de ese checkout. No habilitar builds/publicaciones desde feature, release ni refs arbitrarias.
+- **Disparador de cambios de aplicación:** un webhook o mecanismo de orquestación/polling de `encit/revista:main` debe solicitar la ejecución del job. El webhook del repositorio de infraestructura, por sí solo, no garantiza que un cambio en el repositorio de aplicación dispare un build.
+- **Credenciales:** `gitea-jenkins-token` debe ser de sólo lectura para clonar el repositorio de aplicación; `gitea-registry` debe tener únicamente permisos necesarios para publicar/leer el paquete `encit/revista`. Su existencia, tipo y alcance no están verificados; no se consultará Jenkins para repetir pruebas por decisión del usuario.
+- **Gobierno:** los builds de ramas/PR no confiables no reciben credenciales de publicación. No hay despliegues automáticos a PROD en este Jenkinsfile.
+
+### Contrato requerido para el agente
+
+El Jenkinsfile revisado aún declara `agent any` y comprueba `docker`/ `docker info` durante el preflight. Esto detecta un agente sin Docker funcional, pero no lo restringe a un nodo preparado. La configuración requerida antes de habilitar el job es:
+
+- Crear/seleccionar un agente dedicado con etiqueta acordada, por ejemplo `ojs-docker`, y cambiar el Jenkinsfile a esa etiqueta en una modificación revisada antes de habilitar la publicación.
+- El agente debe disponer de Docker CLI compatible y acceso funcional al daemon Docker/DinD autorizado; `docker info` debe funcionar para el usuario de ejecución sin privilegios administrativos innecesarios.
+- Debe tener conectividad HTTPS y confianza en la CA interna para Gitea/Registry, DNS institucional, espacio suficiente para capas y caché, y permisos de escritura limitados a su workspace.
+- El agente debe permitir `docker build`, `docker run`, `docker login`, `docker push`, `docker pull` e inspección de imágenes. El preflight existente sólo comprueba CLI y daemon; no valida por sí mismo Registry, credenciales ni capacidad de publicación.
+- El almacenamiento de credenciales Docker debe ser temporal y limpiarse al terminar el paso; el Jenkinsfile preparado ya usa `DOCKER_CONFIG` temporal con limpieza.
+- No usar un agente compartido arbitrario ni permitir que jobs no confiables compartan el daemon con credenciales de publicación.
+
+### Estado y límites de validación
+
+- La relación commit–digest indicada arriba se deriva del historial de la rama de aplicación y de la evidencia previa de construcción/publicación del digest; no se ha reconstruido ni modificado el artefacto.
+- El job Multibranch, el disparador entre repositorios, la etiqueta del agente y las credenciales no se han configurado ni verificado.
+- El Jenkinsfile local revisado todavía usa `agent any`; la etiqueta `ojs-docker` es un requisito de configuración/cambio pendiente, no una condición ya aplicada.
+- No se hicieron nuevas llamadas a consola, API, endpoints ni parser de Jenkins. No se ejecutó el pipeline, ni se construyó/publicó otra imagen.
+- No se inició OJS/MariaDB ni se desplegó o modificó PROD.
+- La documentación de este PR no sincroniza los archivos operativos de Gitea ni modifica el checkout local.
+
+**Criterio para cerrar la correspondencia:** el digest candidato sólo se acepta cuando el registro de build demuestra el mismo SHA de aplicación que quedó integrado en `main`, y el digest de ese build es el que se descarga y valida en TEST. La promoción PROD debe reutilizar exactamente ese digest.
