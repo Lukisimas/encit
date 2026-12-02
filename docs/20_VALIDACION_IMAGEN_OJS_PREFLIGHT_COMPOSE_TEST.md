@@ -1763,3 +1763,65 @@ El cambio de locale y la eliminación del contexto editorial se registran como a
 - [ ] Verificar visualmente las cadenas de interfaz después del cambio de locale.
 - [ ] Inspeccionar el almacenamiento privado TEST para determinar el estado del PDF de prueba; no realizar borrado manual sin confirmación.
 - [ ] Iniciar el preflight de producción mediante inspecciones de sólo lectura; no iniciar contenedores ni modificar PROD sin autorización específica.
+
+
+## 12. Reconciliación de manifiestos y repositorios (2-dic-2026)
+
+Este documento conserva los resultados históricos de las inspecciones de TEST. Las
+conclusiones de sus secciones iniciales sobre Compose no deben extrapolarse al manifiesto
+actual sin identificar primero el repositorio y commit inspeccionados.
+
+### Fuente operativa
+
+El Compose consumido por el flujo de infraestructura reside en Gitea
+encit/encit-infrastructure, no en la raíz del repositorio GitHub de documentación
+ni en Gitea encit/revista. Rutas relativas a la raíz del repositorio maestro:
+
+- repos/revista/deploy/testing/docker-compose.yml
+- repos/revista/deploy/production/docker-compose.yml
+- repos/revista/deploy/development/docker-compose.yml
+- repos/revista/ci/Jenkinsfile
+
+Checkout Jenkins observado: /srv/encit/data/jenkins/home/workspace/prueba-gitea,
+remoto http://gitea:3000/encit/encit-infrastructure.git, rama main,
+HEAD a75ab4ed642f7c890098356790ad822661c37ec5. Para PROD, el SHA-256
+observado del Compose fue
+099b61bb57c18e5bf5abe516f64416bcbe314100341252822862b937bb36cfab.
+
+Gitea encit/revista contiene la implementación de la imagen OJS. GitHub
+Lukisimas/encit contiene la documentación y una copia para revisión; no se sincroniza
+automáticamente con Gitea ni demuestra qué manifiesto consumió Jenkins.
+
+### Diferencia entre el Compose operativo y la copia del PR
+
+La inspección del checkout Gitea mostró que el Compose PROD usa:
+
+- mariadb:11.8 (tag flotante).
+- ${REGISTRY}/encit/ojs:${IMAGE_TAG} para web, worker y scheduler.
+- worker y scheduler conectados también a encit_prod_edge.
+- La plantilla PROD usa IMAGE_TAG=3.5.0-5-REPLACE_WITH_TESTED_TAG.
+
+En cambio, la copia del Compose PROD presente en el PR GitHub fija MariaDB
+11.8.9 por digest y conecta worker/scheduler sólo a ojs_internal, pero
+mantiene la referencia de imagen encit/ojs. Esas mejoras del PR no deben
+considerarse aplicadas al repositorio operativo ni al host PROD.
+
+### Estado de los hallazgos
+
+| Hallazgo | Gitea operativo inspeccionado | Copia GitHub del PR |
+|---|---|---|
+| MariaDB por digest | Pendiente | Fijada a 11.8.9 por digest |
+| Imagen OJS coincide con artefacto descargado | Pendiente: namespace encit/ojs no coincide con encit/revista | Pendiente |
+| Worker/scheduler fuera de edge | Pendiente | Corregido en la copia |
+| Etiqueta de OJS 3.5.0-6 | Plantilla aún contiene marcador 3.5.0-5 | Plantilla aún contiene marcador 3.5.0-5 |
+
+La imagen verificada en PROD continúa siendo
+git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6, ID/RepoDigest
+sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071.
+No repetir pruebas DNS/TLS, instalación de CA, login ni pull para ese mismo host,
+Registry y digest, salvo que cambien esos componentes o aparezca un error nuevo.
+
+**Regla de trabajo:** antes de proponer correcciones, comparar una sola vez el archivo
+del checkout Gitea que consume Jenkins con su copia GitHub y registrar los dos commits
+y hashes. Después trabajar únicamente las diferencias reales; no volver a inspeccionar
+la estructura del repositorio ni a repetir validaciones de infraestructura ya cerradas.
