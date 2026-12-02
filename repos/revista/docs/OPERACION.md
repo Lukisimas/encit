@@ -230,3 +230,46 @@ públicos los registros internos.
 No se deben crear registros públicos para `*.infra.encit.unam.mx`, ni cambiar PROD
 para usar resolvers externos con el propósito de resolver esos nombres. Cualquier ajuste
 de DNS debe conservar la resolución privada y el aislamiento respecto de redes externas.
+
+
+### Configuración de DNS privado en OPNsense para VLAN 51 (2-dic-2026)
+
+Mediante la interfaz web de OPNsense, el administrador confirmó que Unbound DNS está
+habilitado y escucha en el puerto 53 en **todas las interfaces**. La sección Access Lists
+no contiene listas configuradas.
+
+En Host Overrides se observaron estos registros A, todos apuntando a
+`10.129.100.2` (servidor TEST):
+
+| Nombre completo | Dirección | Descripción |
+|---|---|---|
+| `xitledev.encit.unam.mx` | `10.129.100.2` | Servidor de pruebas - Desarrollo |
+| `xitletest.encit.unam.mx` | `10.129.100.2` | Servidor de pruebas - Testing |
+| `jenkinsinfra.encit.unam.mx` | `10.129.100.2` | Servidor Jenkins |
+| `gitinfra.encit.unam.mx` | `10.129.100.2` | Servidor git |
+| `mailinfra.encit.unam.mx` | `10.129.100.2` | Servidor de correo |
+
+La vista Interfaces Overview confirmó las direcciones de OPNsense:
+VLAN 50 (OPT2), `10.129.100.1/28`, red `10.129.100.0/28`; y VLAN 51 (OPT3),
+`10.129.101.1/28`, red `10.129.101.0/28`.
+
+En Firewall: Rules, antes del cambio, se observó una regla DNS UDP desde
+`VLAN50_NET` hacia `This Firewall`, pero no una regla DNS equivalente para
+VLAN 51. Tras autorización expresa, el administrador agregó una regla DNS para VLAN 51.
+La configuración exacta de todos sus campos no se capturó en esta sesión; el resultado
+funcional se verificó desde PROD.
+
+Las consultas directas desde `produccion` a `10.129.101.1` para
+`git.infra.encit.unam.mx A` respondieron correctamente por UDP y TCP, ambas con
+`NOERROR`, respuesta autoritativa y dirección `10.129.100.2`. Esto confirma que
+OPNsense recibe y responde consultas DNS desde VLAN 51 por ambos transportes.
+
+La consulta de resolución del sistema (`getent ahostsv4 git.infra.encit.unam.mx`)
+no mostró salida en esa ejecución. Por tanto, la conectividad directa al DNS privado ya
+está validada, pero el resolvedor configurado en el sistema PROD todavía no se ha
+corregido ni validado.
+
+**Pendiente:** revisar en PROD el estado de `dhcpcd`, su configuración persistente,
+`/etc/network/interfaces`, el enlace y contenido de `/etc/resolv.conf` y los
+servicios de resolución activos. No se han cambiado todavía los resolvers del host.
+No se ha descargado la imagen OJS del Registry ni iniciado OJS/MariaDB en PROD.
