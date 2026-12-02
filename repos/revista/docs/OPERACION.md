@@ -151,3 +151,32 @@ Esta huella será la referencia para verificar byte a byte la CA transferida a P
 inspección no modificó el certificado de TEST ni el almacén de confianza de PROD. La
 transferencia e instalación en PROD aún no se han realizado y requieren autorización
 específica.
+
+
+### Transferencia e instalación de la CA interna en PROD (1-dic-2026)
+
+Tras autorización expresa, se transfirió desde TEST a PROD el certificado
+`encit-internal-root-ca.crt`, primero a `/tmp`. Antes de instalarlo se verificaron
+Subject, Issuer, vigencia y huella SHA-256, coincidentes con el certificado fuente de TEST:
+
+`C6:62:ED:C2:95:2C:23:50:DC:FC:78:3E:30:76:6E:B4:69:18:6A:B6:57:A6:40:36:84:6C:54:36:66:23:F3:B7`.
+
+La instalación en PROD quedó en
+`/usr/local/share/ca-certificates/encit-internal-root-ca.crt`, con propietario
+`root:root`, modo `0644` y tamaño 1960 bytes. Se ejecutó
+`update-ca-certificates` y la comprobación posterior devolvió:
+
+```text
+/usr/local/share/ca-certificates/encit-internal-root-ca.crt: OK
+HTTP=200 TLS_VERIFY=0
+```
+
+La prueba HTTPS se realizó contra `10.129.100.2:443` usando
+`curl --resolve git.infra.encit.unam.mx:443:10.129.100.2`; por tanto, valida la cadena
+TLS y la respuesta HTTP de Gitea, pero no acredita que la resolución DNS habitual de PROD
+esté corregida. La copia temporal en `/tmp` se eliminó.
+
+**Resultado:** la CA interna está instalada y validada en el almacén de confianza de PROD;
+Gitea responde por HTTPS con verificación TLS correcta. La configuración DNS de PROD
+continúa pendiente de resolver y verificar. No se descargó todavía la imagen OJS del
+Registry ni se iniciaron servicios OJS/MariaDB en PROD.
