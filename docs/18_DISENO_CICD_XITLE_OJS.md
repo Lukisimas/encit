@@ -1283,3 +1283,29 @@ La validación fue estática. No descargó imágenes, no creó ni inició servic
 Se identificó un pendiente de diseño en Jenkins: el digest publicado se conserva actualmente en una variable del pipeline y se imprime, pero no se genera un artefacto durable que permita a una etapa o proceso posterior consumir y verificar exactamente la imagen publicada. Antes de diseñar una promoción automatizada deberá decidirse cómo persistir el manifiesto de release (repositorio, commit, etiqueta y digest). No se modificó el Jenkinsfile para resolverlo en esta validación.
 
 Los tres archivos del repositorio Gitea continúan como modificaciones locales pendientes de revisión; no se hizo commit ni push. No se desplegó ni modificó PROD y no se ejecutaron migraciones. Esta documentación del PR GitHub no sincroniza Gitea ni aplica cambios en los servidores.
+
+
+## 39. Persistencia del manifiesto de publicación en Jenkins
+
+**Fecha:** 2 de diciembre de 2026.
+
+Se resolvió el mecanismo de persistencia del digest de imagen que había quedado pendiente en la sección 38. El Jenkinsfile local de `encit/encit-infrastructure` sustituye la etapa anterior de publicación por una única etapa denominada `Publish image and archive release manifest`; no mantiene dos etapas ni publica la imagen dos veces.
+
+Después de publicar y recuperar la imagen etiquetada con el commit de aplicación, el pipeline valida el formato del commit, la referencia OCI del repositorio esperado y el número de build. A continuación genera `release-manifest.json` con:
+
+- Repositorio de aplicación, rama y commit exacto.
+- Repositorio de imagen, etiqueta asociada al commit, digest SHA-256 y referencia inmutable `repositorio@sha256:...`.
+- Número del build de Jenkins.
+
+El pipeline usa `writeFile` para generar el manifiesto y `archiveArtifacts(artifacts: 'release-manifest.json', fingerprint: true)` para conservarlo como artefacto del build y generar su fingerprint. La futura promoción deberá recuperar el manifiesto del build elegido, validar su contenido y desplegar exclusivamente el campo `image.reference`; no deberá reconstruir la imagen ni resolver una etiqueta mutable.
+
+### Validación y límites
+
+- El administrador confirmó que el Jenkinsfile contiene una sola etapa de publicación y una sola llamada a `archiveArtifacts`.
+- `git diff --check -- repos/revista/ci/Jenkinsfile` terminó sin errores.
+- La revisión del diff confirma que el manifiesto se genera después de obtener y validar el digest.
+- No se ejecutó Jenkins; la ejecución real, la creación del artefacto y su fingerprint siguen pendientes de prueba.
+- La retención efectiva depende de la política de descarte de builds de Jenkins. Debe configurarse para cubrir el periodo de promoción y auditoría requerido.
+- El cambio permanece local en Gitea `encit/encit-infrastructure`; no se hizo commit ni push. No se añadieron etapas de despliegue, SSH, aprobación productiva ni migraciones, y PROD no fue modificado.
+
+Esta sección reemplaza el pendiente de diseño descrito en la sección 38: el mecanismo elegido es el artefacto `release-manifest.json` archivado y fingerprinted por el propio build de Jenkins. La documentación del PR de GitHub no sincroniza automáticamente el repositorio Gitea ni aplica cambios en los servidores.
