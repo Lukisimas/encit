@@ -730,3 +730,42 @@ También se observó que `mbstring`, `zlib`, `PDO` y `mysqlnd` están presentes;
 **Decisión:** construir una imagen propia y reproducible desde un Dockerfile versionado, instalando las extensiones requeridas y verificándolas en build/CI. No instalar extensiones manualmente en contenedores en ejecución. Antes de fijar el Dockerfile, confirmar los paquetes del sistema necesarios para compilar GD, Intl, ZIP y las extensiones PDO/MySQL en Debian Bookworm, y ejecutar `composer check-platform-reqs` contra el paquete exacto de OJS.
 
 La prueba fue de solo lectura y utilizó contenedores efímeros: no creó volúmenes, no publicó puertos y no modificó TEST ni PROD.
+
+
+## 14. Actualización de estado y mapa de repositorios (2-dic-2026)
+
+Este documento conserva el diseño y sus decisiones históricas. Para conocer el estado
+operativo posterior, consultar también repos/revista/docs/OPERACION.md y
+docs/20_VALIDACION_IMAGEN_OJS_PREFLIGHT_COMPOSE_TEST.md.
+
+La separación de repositorios es obligatoria:
+
+- Gitea encit/encit-infrastructure es el repositorio maestro que contiene el Compose
+  utilizado por el pipeline: repos/revista/deploy/<entorno>/docker-compose.yml,
+  además del Jenkinsfile en repos/revista/ci/Jenkinsfile.
+- Gitea encit/revista contiene la implementación de la imagen OJS.
+- GitHub Lukisimas/encit contiene la documentación y copias de manifiestos para
+  revisión; el PR no actualiza Gitea ni despliega cambios.
+
+El checkout Jenkins observado el 2-dic-2026 fue
+/srv/encit/data/jenkins/home/workspace/prueba-gitea, remoto
+http://gitea:3000/encit/encit-infrastructure.git, rama main,
+HEAD a75ab4ed642f7c890098356790ad822661c37ec5. La fuente operativa de Compose
+debe identificarse por el commit consumido por Jenkins, no por la copia del PR.
+
+### Estado posterior del proyecto
+
+- OJS 3.5.0-6 fue construido y validado en TEST.
+- La imagen publicada y descargada en PROD es
+  git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6,
+  digest sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071.
+- DNS privado, TLS del sistema y confianza TLS de Docker para el Registry, autenticación
+  y descarga de ese digest quedaron validados en PROD.
+- Persistencia de PROD fue preparada y sus UID/GID/modos comprobados, según
+  repos/revista/docs/OPERACION.md.
+- No se han iniciado contenedores OJS/MariaDB en PROD ni se ha desplegado la aplicación.
+
+El Compose Gitea inspeccionado aún requiere alinear la referencia de imagen con el
+artefacto publicado, fijar MariaDB por versión/digest y retirar worker/scheduler
+de la red edge. Las mejoras presentes en la copia del PR GitHub no se consideran
+aplicadas a Gitea hasta que se actualice y verifique el repositorio operativo.
