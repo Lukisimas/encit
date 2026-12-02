@@ -371,3 +371,72 @@ dentro del repositorio maestro. Antes de habilitar releases debe acordarse
 qué rama o tag del repositorio de aplicación constituye una fuente liberable;
 el commit histórico `c8ffebc` documenta el origen del artefacto validado,
 pero no convierte por sí solo una rama `feature/*` en rama de producción.
+
+
+## 16. Política de integración y construcción desde main (2-dic-2026)
+
+Se acuerda que el pipeline de OJS **sólo podrá construir imágenes desde la rama
+`main` del repositorio de aplicación Gitea `encit/revista`**. La implementación
+actual en `feature/ojs-3.5-dockerfile` no se considera fuente liberable hasta
+integrarse mediante el flujo de revisión y aprobación de Gitea.
+
+### Evidencia de ramas inspeccionada
+
+En la actualización remota del 2-dic-2026 se observaron estas referencias:
+
+| Rama | Commit | Estado |
+|---|---|---|
+| `main` | `9d1f0ceefd44e2d04d3cc1a529ca616038ab1277` | Sólo commit inicial documental; aún no contiene la implementación Docker de OJS |
+| `feature/ojs-3.5-dockerfile` | `5ecf8c12f2272ebb632bce9e023fedba99ccc55f` | Contiene la implementación y dos commits posteriores a main |
+
+El historial confirma que `c8ffebc` es antecesor de `5ecf8c1`. El commit
+`5ecf8c1` agrega `docker/php/encit-ojs.ini` y modifica el `Dockerfile` para:
+reconocer `X-Forwarded-Proto: https` en Apache y copiar los límites PHP a la
+imagen. El archivo INI fija carga de archivos en 64M, POST en 80M, memoria en
+256M, tiempos de ejecución/entrada en 120 segundos y hasta 20 archivos.
+
+La imagen ya publicada
+`git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`, digest
+`sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`,
+se construyó desde el commit anterior `c8ffebc`. No debe afirmarse que contiene
+los cambios incorporados después en `5ecf8c1`.
+
+### Contrato de construcción acordado
+
+1. El Jenkinsfile versionado en `encit/encit-infrastructure` realizará checkout
+   explícito del repositorio de aplicación `encit/revista`, rama `main`.
+2. La etapa de build sólo se habilitará para esa fuente. No se aceptarán ramas
+   `feature/*`, `release/*`, parámetros de rama ni commits arbitrarios como
+   origen de una imagen liberable.
+3. La integración de la implementación actual a `main` deberá realizarse
+   mediante revisión y aprobación en Gitea, fuera del pipeline de publicación.
+4. Antes de construir, Jenkins verificará el SHA completo del checkout, la
+   presencia de `Dockerfile` y `docker/php/encit-ojs.ini`, y la versión
+   esperada OJS 3.5.0-6. Si `main` no satisface el contrato, el pipeline
+   fallará de forma cerrada: sin build, push ni despliegue.
+5. La imagen construida se identificará por el SHA del commit fuente y su
+   digest OCI. DEV, TEST y PROD deberán promover el mismo artefacto; PROD no
+   reconstruirá la imagen.
+6. Las validaciones de Pull Request pueden ejecutarse sin publicar imágenes ni
+   utilizar credenciales de Registry o despliegue. La política main-only aplica
+   a la construcción/publicación de artefactos liberables.
+
+### Bloqueos de despliegue conocidos
+
+Los Compose actuales de DEV y TEST todavía declaran
+`git.infra.encit.unam.mx/encit/ojs` y la referencia de versión histórica
+`3.5.0-5`; el artefacto validado está publicado en el namespace
+`encit/revista` y corresponde a OJS 3.5.0-6. Por tanto, las etapas de
+despliegue DEV/TEST no deberán habilitarse hasta alinear y revisar esos
+manifiestos. Esta decisión no autoriza modificar los archivos DEV/TEST.
+
+La fuente operativa de Jenkins sigue siendo el repositorio Gitea
+`encit/encit-infrastructure`; el repositorio GitHub de este PR conserva la
+documentación y evidencias. Los cambios documentales no modifican ni publican
+los repositorios Gitea.
+
+**Estado al registrar esta decisión:** no se ha integrado la rama feature a
+`main`; no se ha creado/configurado el job Jenkins de OJS; no se ha ejecutado
+este pipeline ni se han desplegado servicios. La implementación del Jenkinsfile
+y los manifiestos sigue pendiente de los cambios autorizados y de resolver los
+bloqueos anteriores.
