@@ -63,3 +63,38 @@ Referencias de ejemplo de otros sistemas:
 
 Para Revista Xitle, confirmar la referencia concreta en el Registry y en el Jenkinsfile
 antes de cambiar Compose o promover una imagen.
+
+## Inspección del pipeline y archivos de imagen en Gitea (2-dic-2026)
+
+En el checkout Jenkins de Gitea `encit/encit-infrastructure`, rama `main`,
+commit inspeccionado `a75ab4ed642f7c890098356790ad822661c37ec5`, el árbol contiene
+el Dockerfile de Revista Xitle en:
+
+`repos/revista/image/Dockerfile`
+
+Por tanto, la ruta del Dockerfile existe dentro del repositorio maestro; no debe
+confundirse con la raíz del repositorio de aplicación Gitea `encit/revista`.
+El árbol también contiene archivos equivalentes de otros proyectos, por lo que
+el contexto de construcción debe seleccionarse explícitamente para Revista Xitle.
+
+En la inspección compartida del Dockerfile, el contenido comienza con
+`FROM php:8.3-apache-bookworm`, declara `OJS_VERSION=3.5.0-5` y prepara
+dependencias PHP/Apache. La salida recibida termina en la instrucción que habilita
+módulos Apache y limpia apt; antes de modificar el pipeline debe confirmarse el
+archivo completo y que incluya la descarga/extracción de OJS. No asumir que una
+imagen construida desde ese archivo corresponde al artefacto funcional ya validado.
+
+El Compose DEV y TEST mostrado utiliza
+`${REGISTRY}/encit/ojs:${IMAGE_TAG}`, mientras que el artefacto OJS publicado
+y descargado en PROD es
+`git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`. Los ejemplos DEV/TEST
+mantienen `IMAGE_TAG=3.5.0-5-REPLACE_WITH_TESTED_TAG` y MariaDB `11.8`.
+Esto confirma una divergencia de namespace/tag y una referencia flotante en esos
+manifiestos; no demuestra por sí solo qué imagen consume un job Jenkins ni qué
+versión está aplicada en DEV/TEST.
+
+El árbol confirma la presencia de `repos/revista/ci/Jenkinsfile`; la única
+referencia recuperada en la búsqueda documental fue `checkout scm`. Aún debe
+identificarse la configuración efectiva del job Jenkins (repositorio SCM,
+rama y Script Path / tipo de job) antes de cambiar el pipeline. No se ha iniciado
+ningún servicio ni modificado PROD como resultado de esta inspección.
