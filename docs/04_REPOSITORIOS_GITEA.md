@@ -77,13 +77,14 @@ confundirse con la raíz del repositorio de aplicación Gitea `encit/revista`.
 El árbol también contiene archivos equivalentes de otros proyectos, por lo que
 el contexto de construcción debe seleccionarse explícitamente para Revista Xitle.
 
-El contenido del Dockerfile compartido comienza con
-`FROM php:8.3-apache-bookworm`, declara `OJS_VERSION=3.5.0-5` y prepara
-dependencias PHP/Apache. El archivo termina después de habilitar módulos Apache y
-limpiar apt; no contiene instrucciones para descargar, extraer ni instalar el
-paquete OJS, ni copia código de aplicación a la imagen. Por tanto, tal como está,
-no construye por sí solo una imagen OJS funcional y no debe confundirse con la
-imagen validada `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
+El Dockerfile completo sí descarga y extrae el paquete oficial de release de PKP:
+usa `OJS_URL=https://pkp.sfu.ca/ojs/download/ojs-${OJS_VERSION}.tar.gz`, extrae
+`/tmp/ojs-${OJS_VERSION}` en `/var/www/html`, crea los directorios de archivos,
+cache y public, y asigna propiedad a `www-data`. También copia la configuración PHP
+y Apache desde `image/`, habilita `encit-ojs` y valida extensiones PHP críticas.
+Por tanto, sí contiene la instalación del código OJS; la observación previa basada
+en una salida truncada era incorrecta. SHA-256 reportado para este archivo:
+`408593441b6c5a35ebb488b08b660dec1eee6eba760736e467c4e74598be2d67`.
 
 El Compose DEV y TEST mostrado utiliza
 `${REGISTRY}/encit/ojs:${IMAGE_TAG}`, mientras que el artefacto OJS publicado
@@ -101,12 +102,64 @@ rama y Script Path / tipo de job) antes de cambiar el pipeline. No se ha iniciad
 ningún servicio ni modificado PROD como resultado de esta inspección.
 
 
-## Corrección de revisión del Dockerfile (2-dic-2026)
+## Revisión detallada de Compose PROD y Jenkinsfile (2-dic-2026)
 
-Se confirma que `repos/revista/image/Dockerfile` termina en la instalación de
-extensiones PHP, habilitación de módulos Apache y limpieza de apt. No hay una
-etapa posterior de descarga/extracción del tarball OJS ni una copia del código OJS.
-La afirmación previa de que el Dockerfile instalaba OJS era incorrecta. Antes de
-usar el pipeline para construir/promover imágenes, debe corregirse y validarse el
-Dockerfile contra la imagen OJS funcional ya probada. No se ha ejecutado un build
-ni se ha iniciado o desplegado ningún servicio durante esta revisión.
+Se volvió a leer el contenido completo de los cuatro archivos desde
+`FETCH_HEAD` del checkout de Jenkins. El repositorio `main` se encontraba
+actualizado y limpio en `a75ab4ed642f7c890098356790ad822661c37ec5`.
+
+### Compose PROD
+
+SHA-256 de `repos/revista/deploy/production/docker-compose.yml`:
+`099b61bb57c18e5bf5abe516f64416bcbe314100341252822862b937bb36cfab`.
+
+Hallazgos:
+
+- MariaDB usa `mariadb:11.8`, tag flotante; TEST validado usa
+  `mariadb:11.8.9`.
+- Web, worker y scheduler usan `${REGISTRY}/encit/ojs:${IMAGE_TAG}`,
+  que no coincide con la imagen OJS disponible y probada:
+  `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
+- Los tres servicios están conectados a `ojs_internal` y
+  `encit_prod_edge`. Sólo `web` necesita la red edge y el alias
+  `revista-prod-web`; worker y scheduler deben permanecer sólo en
+  `ojs_internal`.
+- Los volúmenes `OJS_FILES_DIR` y `OJS_PUBLIC_DIR` apuntan a
+  `/srv/encit/data/revista/prod`, aunque los directorios persistentes de
+  producción fueron preparados en `/data/encit/data/revista/prod/{files,public}`.
+- La plantilla PROD conserva `PUBLIC_BASE_URL=https://revista.encit.unam.mx`;
+  el hostname público vigente es `https://xitle.encit.unam.mx`.
+
+SHA-256 de `repos/revista/deploy/production/.env.example`:
+`b038739db0d45bc43505966ea928a60922b27f12bb353a52e775ad35f0b489cd`.
+La plantilla contiene placeholders, no credenciales reales; no debe copiarse a
+un archivo `.env` de producción sin generar y proteger secretos.
+
+### Jenkinsfile
+
+SHA-256 de `repos/revista/ci/Jenkinsfile`:
+`d28761a22b9c8b66f89e815d2ba57db5e5a52484c0a09f814fc4051b2b8e8f14`.
+
+- Define `IMAGE=${REGISTRY}/encit/ojs` y `OJS_VERSION=3.5.0-5`,
+  incompatibles con la referencia probada `encit/revista:ojs-3.5.0-6`.
+- El build ejecuta `docker build ... -f image/Dockerfile ... .`.
+  En el checkout observado, el Dockerfile está en
+  `repos/revista/image/Dockerfile` y sus archivos `COPY image/...`
+  requieren que el contexto sea `repos/revista`. La orden actual sólo sería
+  coherente si el directorio de trabajo del pipeline fuera precisamente
+  `repos/revista`; la configuración SCM/Script Path y el directorio de trabajo
+  efectivo del job aún no se han verificado.
+- TEST y la aprobación PROD siguen usando hostname `revista.test...` y
+  `revista.encit...`, no los hostnames Xitle actuales.
+- El stage PROD cambia el tag de `.env`, hace backup y ejecuta
+  `docker compose up -d`; no se ejecutó durante esta revisión.
+
+SHA-256 del Dockerfile:
+`408593441b6c5a35ebb488b08b660dec1eee6eba760736e467c4e74598be2d67`.
+El Dockerfile sí descarga y extrae el release OJS indicado por
+`OJS_VERSION`, y copia los archivos de configuración PHP/Apache.
+
+Estos hallazgos describen los archivos del commit de Gitea indicado; no prueban
+que esos manifiestos estén aplicados en producción ni que el job Jenkins use
+actualmente ese Jenkinsfile. No se ha iniciado ningún servicio, hecho un build,
+ejecutado un despliegue ni modificado el host PROD.
