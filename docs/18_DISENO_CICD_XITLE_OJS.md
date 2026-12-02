@@ -1173,3 +1173,38 @@ No se ejecutó Jenkins. La operación fue manual mediante Docker Compose en TEST
 
 La documentación de este PR registra la operación observada; no sincroniza ni modifica los repositorios operativos de Gitea.
 
+## 36. Cierre de pruebas funcionales básicas de OJS TEST y requisito de idioma (1-dic-2026)
+
+### Operaciones funcionales realizadas
+
+El administrador confirmó que creó una revista de prueba en OJS TEST y realizó un envío de prueba (artículo). Posteriormente indicó que decidió eliminar ese envío antes de comenzar el trabajo de producción. Más tarde confirmó expresamente: «Borré la revista».
+
+Para mantener la trazabilidad sin atribuir acciones no confirmadas:
+
+- **Crear revista:** confirmado.
+- **Enviar/subir artículo de prueba:** confirmado.
+- **Decisión de eliminar el envío de prueba:** confirmada.
+- **Eliminación efectiva del envío/artículo:** no se recuperó una confirmación independiente; no se registra como completada.
+- **Eliminar la revista de prueba:** confirmado por el administrador.
+- **Limpieza del archivo PDF privado asociado al envío:** no quedó verificada de forma independiente.
+
+La eliminación de la revista no debe interpretarse como prueba de que el archivo privado asociado al envío fue eliminado físicamente del almacenamiento. No se debe borrar manualmente ningún residuo sin identificar primero el montaje y confirmar su pertenencia.
+
+### Idioma de OJS
+
+Durante las pruebas, el administrador identificó que la configuración regional `es_MX` producía encabezados visibles como `##`. Cambió la configuración para utilizar únicamente el locale `es`.
+
+**Requisito funcional y de configuración:** utilizar español con locale `es`; no utilizar `es_MX`. Las futuras plantillas y procedimientos de instalación/configuración deben conservar esta decisión y no volver a habilitar `es_MX` como idioma principal, instalado o soportado.
+
+### Estado funcional de TEST
+
+Además de las operaciones anteriores, después de actualizar la imagen OJS al digest `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`, el administrador confirmó que inició sesión y que la instancia funciona correctamente. Las respuestas HTTP 200 de la portada y de `/index.php/index` y la ausencia de coincidencias de errores PHP/SQL en la ventana de logs consultada quedaron registradas en la sección 35.
+
+Esta evidencia cierra la comprobación funcional de TEST comunicada por el administrador; no implica que se haya verificado la eliminación física de archivos residuales ni que se haya desplegado OJS en PROD.
+
+### Siguiente etapa: preflight de producción
+
+El siguiente trabajo es continuar el preflight de sólo lectura del host PROD `10.129.101.2`, antes de instalar paquetes, solicitar certificados, modificar Nginx o iniciar OJS. Ya se había confirmado que `/data` está montado sobre `/dev/sdb1` (ext4, aproximadamente 65.5 TB), Docker está activo y existe la red `encit_prod_edge`; no se habían encontrado contenedores ni imágenes OJS/MariaDB, y únicamente SSH aparecía escuchando en la inspección inicial.
+
+Queda por inspeccionar la estructura real de directorios y la preparación de Certbot/Let's Encrypt, Nginx, Docker y redes/puertos; también confirmar desde fuera del host la accesibilidad TCP pública de los puertos 80 y 443. No instalar Certbot, solicitar/emitir certificados, modificar firewall/DNS/Nginx ni levantar OJS como parte de este preflight. Cualquier cambio posterior requiere autorización específica.
+
