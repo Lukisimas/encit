@@ -653,3 +653,30 @@ El archivo `/tmp/encit-Jenkinsfile` fue comprobado con `test -s` y se confirmó 
 - No se ejecutó el pipeline, no se hizo build/push y no se desplegaron servicios.
 
 El checkout operativo Gitea permanece en la rama `main`, HEAD `38537b1fe16d2416c596c72e16f16ef9b81d4992`, con los tres archivos de la sección 19 modificados localmente y sin commit. Sus SHA-256 resultantes permanecen: Jenkinsfile `5d1c2f284e670c8c87c380ce9c0dc3d767738469918c68c6c49431e626f6df59`; Compose PROD `46a31a9f6fbda8e58867918b898f870b2a0670b81ef11ed0b2a73ea16a5ceee9`; `.env.example` PROD `37163b3814cf4bafb3864039ae0e1a7e6385698c9b533fd9b96dbe568c5eb04e`.
+
+
+## 21. Resultado de validación del Jenkinsfile y decisión de detener pruebas repetitivas (2-dic-2026)
+
+Se completaron pruebas aisladas de autenticación contra Jenkins y se intentó validar el Jenkinsfile real mediante `/pipeline-model-converter/validate`.
+
+### Evidencia adicional
+
+- La solicitud autenticada `GET /whoAmI/api/json` con `--user administrador` respondió HTTP 200.
+- La solicitud autenticada `POST /pipeline-model-converter/validate` con un Jenkinsfile mínimo en línea (`println("test")`), sin cookie ni crumb, respondió HTTP 200.
+- Al repetir el POST con el Jenkinsfile real cargado desde `/tmp/encit-Jenkinsfile`, la respuesta fue HTTP 401. En ese intento `curl` no solicitó credenciales.
+- El archivo temporal del Jenkinsfile real había sido comprobado previamente con `test -s`; no hay evidencia de que se haya perdido.
+- La prueba del POST mínimo confirma que el endpoint acepta una solicitud POST autenticada en esta sesión. No demuestra que el cuerpo multipart cargado desde archivo sea aceptado ni que el Jenkinsfile real haya sido analizado.
+
+### Conclusión y decisión operativa
+
+La validación del Jenkinsfile real **no está completada**. La diferencia observada entre el POST mínimo (HTTP 200) y el POST con archivo (HTTP 401) no permite concluir que exista un error de sintaxis Groovy/Declarative: el rechazo ocurre como error HTTP de autenticación y no se obtuvo respuesta del parser.
+
+Se detienen las repeticiones de bloques largos y pruebas equivalentes de autenticación que no aportan evidencia nueva. No se debe seguir alternando cookie/crumb ni repetir el mismo POST sin una hipótesis concreta y un cambio aislado en la solicitud. La siguiente acción, si se retoma, será inspeccionar de forma controlada el código HTTP, encabezados de respuesta y formato de transferencia del archivo, sin revelar credenciales, cookies ni crumb; alternativamente, usar un mecanismo de validación local con el parser compatible con la versión de Jenkins.
+
+### Alcance y seguridad
+
+- No se desactivó CSRF ni se eludió autenticación.
+- No se modificaron usuarios, permisos, credenciales, plugins, configuración ni jobs de Jenkins.
+- No se ejecutó el pipeline ni se construyó/publicó imagen alguna.
+- No se desplegó ni inició ningún servicio OJS/MariaDB.
+- La validación sintáctica/Declarative del Jenkinsfile real queda pendiente.
