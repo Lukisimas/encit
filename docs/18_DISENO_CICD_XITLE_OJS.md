@@ -1309,3 +1309,21 @@ El pipeline usa `writeFile` para generar el manifiesto y `archiveArtifacts(artif
 - El cambio permanece local en Gitea `encit/encit-infrastructure`; no se hizo commit ni push. No se añadieron etapas de despliegue, SSH, aprobación productiva ni migraciones, y PROD no fue modificado.
 
 Esta sección reemplaza el pendiente de diseño descrito en la sección 38: el mecanismo elegido es el artefacto `release-manifest.json` archivado y fingerprinted por el propio build de Jenkins. La documentación del PR de GitHub no sincroniza automáticamente el repositorio Gitea ni aplica cambios en los servidores.
+
+
+## 40. Estado de instalación de jobs Jenkins y corrección del preflight de retención
+
+**Fecha:** 2 de diciembre de 2026.
+
+El administrador aclaró que actualmente no hay ningún job instalado/configurado en Jenkins para este proyecto. El único job de prueba creado durante la preparación de la plataforma fue eliminado.
+
+Por tanto, la consulta anterior de archivos `config.xml` bajo `$JENKINS_HOME/jobs` no encontró resultados y terminó sin salida ni errores. Ese resultado es coherente con la ausencia de jobs; no demuestra un fallo de Jenkins ni una política de retención sin configurar en un job existente. La instrucción posterior de localizar `config.xml` de un job fue innecesaria y queda corregida por esta aclaración.
+
+### Consecuencias para la siguiente etapa
+
+- No existe actualmente un job de Revista Xitle cuya política individual de retención pueda inspeccionarse.
+- El Jenkinsfile y el mecanismo `release-manifest.json`/fingerprint están preparados en el cambio local del repositorio de infraestructura, pero no han sido ejecutados por Jenkins.
+- Antes de probar el pipeline será necesario crear/configurar explícitamente el job persistente, apuntarlo al repositorio y rama correspondientes, y definir su política de retención.
+- La creación/configuración del job y la ejecución del pipeline son acciones futuras; no se realizaron en esta etapa.
+
+No se modificó Jenkins, no se creó ningún job, no se ejecutó ningún build y no se publicaron imágenes adicionales. Tampoco se modificaron los servicios OJS, TEST o PROD. Los cambios del repositorio Gitea continúan sujetos a su revisión y autorización independiente.
