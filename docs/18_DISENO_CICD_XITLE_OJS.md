@@ -1112,3 +1112,41 @@ Esta operación sólo publicó la imagen. No descargó ni desplegó el artefacto
 ### Estado
 
 La imagen está publicada y el manifiesto remoto es accesible. El digest anterior identifica el artefacto candidato construido desde el HEAD integrado de `main`; cualquier despliegue o promoción a TEST/PROD requiere revisión y autorización específicas. La publicación no constituye aprobación de despliegue ni cierre del proceso de validación funcional.
+
+## 35. Actualización de la instancia OJS TEST al digest construido desde main (2-dic-2026)
+
+El administrador autorizó actualizar la instancia TEST existente. La actualización se realizó sobre el servicio de aplicación definido por el Compose activo en `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml`, no sobre la plantilla de infraestructura ubicada en el checkout `encit-infrastructure`.
+
+### Identificación previa de la instancia
+
+- Proyecto Compose: `encit-revista-test`.
+- Archivo efectivo: `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml`.
+- Servicio OJS existente: `web`; el Compose activo no define servicios `worker` ni `scheduler`.
+- Imagen anterior: `encit/revista:ojs-3.5.0-6-test`.
+- Digest anterior observado: `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+- MariaDB: `mariadb:11.8.9`, fijada por digest `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`; estado `healthy`.
+- La configuración de OJS se monta como sólo lectura. Los directorios persistentes de archivos, publicación y caché se mantienen como montajes del contenedor.
+
+### Actualización ejecutada
+
+Se resolvió la variable `IMAGE` del Compose a la referencia inmutable:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7
+```
+
+- `docker compose pull web` descargó correctamente la imagen.
+- `docker compose up -d --no-deps --force-recreate web` recreó exclusivamente el servicio `web`.
+- El contenedor `encit-revista-test-web-1` quedó en estado `running`.
+- La imagen declarada y el Image ID observado corresponden al digest nuevo: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- El ContainerID de `encit-revista-test-db-1` antes y después de la operación fue el mismo. MariaDB no se recreó y permaneció `healthy`.
+- La salida de Compose mostró únicamente `db` y `web`; no se incluyó ningún otro servicio en la actualización.
+
+### Alcance y límites
+
+La actualización del contenedor de aplicación quedó confirmada por la salida compartida por el administrador. Se conservaron MariaDB y los montajes persistentes; no se ejecutaron migraciones ni se modificó PROD. Esta evidencia todavía no demuestra por sí sola la disponibilidad HTTP de extremo a extremo ni la instalación funcional de OJS; esas comprobaciones deben registrarse separadamente si se realizan.
+
+No se ejecutó Jenkins. La operación fue manual mediante Docker Compose en TEST. No se modificó el Compose activo ni el archivo `.env`.
+
+La documentación de este PR registra la operación observada; no sincroniza ni modifica los repositorios operativos de Gitea.
+
