@@ -548,3 +548,61 @@ Se completó la publicación de los cuatro archivos autorizados en el repositori
 - El valor `REPLACE_WITH_TESTED_TAG` sigue siendo un placeholder; no representa una etiqueta verificada en el Registry. No debe desplegarse hasta sustituirlo por una referencia real validada, preferentemente por digest OCI.
 
 Esta publicación sustituye el estado de “preparación sólo local” descrito en la sección 17. La sección 17 conserva la evidencia histórica de preparación y validación previa al commit.
+
+
+## 19. Preparación local del pipeline main-only y Compose PROD (2-dic-2026)
+
+Se prepararon localmente tres archivos del repositorio operativo Gitea `encit/encit-infrastructure`, rama `main`, a partir del commit remoto verificado `38537b1fe16d2416c596c72e16f16ef9b81d4992`. El checkout independiente utilizado en el host TEST fue `/home/administrador/repos/encit-infrastructure`. Antes de escribir se ejecutó `git fetch origin main`, se confirmó que HEAD local coincidía con el HEAD remoto y se verificaron los SHA-256 originales de los tres archivos.
+
+### Cambios preparados
+
+**`repos/revista/ci/Jenkinsfile`**
+
+- Sustituye el pipeline multirrama anterior (OJS 3.5.0-5, build desde el Dockerfile del repositorio maestro y despliegues SSH a hosts/rutas anteriores).
+- Exige que el job se ejecute con `BRANCH_NAME=main`; cualquier otra rama termina con error.
+- Hace checkout explícito de `https://git.infra.encit.unam.mx/encit/revista.git`, rama `main`, y registra el SHA completo del commit fuente.
+- Comprueba la presencia de `Dockerfile` y `docker/php/encit-ojs.ini`, así como el argumento `OJS_VERSION=3.5.0-6`. Si el contrato no existe en `main`, el pipeline falla antes de construir o publicar.
+- Construye la imagen desde el checkout de aplicación, ejecuta pruebas básicas de imagen, publica una etiqueta con el SHA completo del commit y registra el digest OCI.
+- Elimina las etapas de despliegue DEV/TEST/PROD y la aprobación/despliegue SSH del pipeline anterior. No incluye limpieza global `docker image prune`.
+
+**`repos/revista/deploy/production/docker-compose.yml`**
+
+- Fija MariaDB en `11.8.9`.
+- Usa `OJS_IMAGE` como referencia de imagen y exige las variables críticas mediante interpolación obligatoria.
+- Monta `config.inc.php` como sólo lectura.
+- Mantiene web conectada a la red interna y a `encit_prod_edge`; worker y scheduler quedan únicamente en `ojs_internal`.
+- Conserva los volúmenes persistentes de configuración, archivos, public y cache.
+
+**`repos/revista/deploy/production/.env.example`**
+
+- Actualiza la URL pública a `https://xitle.encit.unam.mx`.
+- Sustituye `REGISTRY` + `IMAGE_TAG` por `OJS_IMAGE`, con placeholder deliberado para una referencia OJS 3.5.0-6 que deberá verificarse antes del despliegue.
+- Ubica `files` y `public` en `/data/encit/data/revista/prod`; conserva MariaDB, config y cache bajo `/srv/encit/data/revista/prod`.
+- No contiene secretos reales.
+
+### SHA-256 de los archivos preparados
+
+| Archivo | SHA-256 inicial | SHA-256 resultante |
+|---|---|---|
+| `repos/revista/ci/Jenkinsfile` | `d28761a22b9c8b66f89e815d2ba57db5e5a52484c0a09f814fc4051b2b8e8f14` | `5d1c2f284e670c8c87c380ce9c0dc3d767738469918c68c6c49431e626f6df59` |
+| `repos/revista/deploy/production/docker-compose.yml` | `099b61bb57c18e5bf5abe516f64416bcbe314100341252822862b937bb36cfab` | `46a31a9f6fbda8e58867918b898f870b2a0670b81ef11ed0b2a73ea16a5ceee9` |
+| `repos/revista/deploy/production/.env.example` | `b038739db0d45bc43505966ea928a60922b27f12bb353a52e775ad35f0b489cd` | `37163b3814cf4bafb3864039ae0e1a7e6385698c9b533fd9b96dbe568c5eb04e` |
+
+### Validaciones realizadas
+
+- HEAD local y remoto de Gitea `main` coincidieron en `38537b1fe16d2416c596c72e16f16ef9b81d4992` antes de la preparación.
+- `docker compose --env-file repos/revista/deploy/production/.env.example -f repos/revista/deploy/production/docker-compose.yml config --quiet`: correcto.
+- `git diff --check`: correcto.
+- La expresión regular del Jenkinsfile para OJS 3.5.0-6 se corrigió y se verificó en el archivo.
+- Se comprobó que el Dockerfile del checkout local `/srv/encit/apps/revista/dev` declara `ARG OJS_VERSION=3.5.0-6`. Esta comprobación no demuestra que el mismo contrato ya esté integrado en la rama `main` del repositorio de aplicación.
+- No se encontró `groovy` ni `jenkins-cli` en el host; no se ejecutó validación del Jenkinsfile mediante el parser de Jenkins.
+
+### Estado, dependencias y límites
+
+Los tres archivos aparecen modificados localmente y sin commit en el checkout de Gitea. No se ha hecho commit ni push a Gitea, no se ha creado/configurado el job Jenkins, no se han ejecutado builds ni publicado imágenes, y no se han iniciado contenedores ni desplegado servicios.
+
+La rama `main` del repositorio de aplicación `encit/revista` se había verificado previamente en `9d1f0ceefd44e2d04d3cc1a529ca616038ab1277`, que aún no contiene la implementación Docker. Por tanto, el nuevo pipeline debe fallar de forma cerrada en la validación de contrato hasta que la implementación se integre a `main` mediante revisión y aprobación.
+
+Antes de habilitar el job se debe validar el Jenkinsfile con Jenkins, comprobar que el job expone `BRANCH_NAME`, verificar tipo/alcance de las credenciales `gitea-jenkins-token` y `gitea-registry`, y confirmar permisos mínimos de checkout y publicación. El placeholder `REPLACE_WITH_TESTED_TAG` de PROD no es una referencia descargable validada y debe sustituirse por una referencia real, preferentemente por digest OCI.
+
+Esta sección registra una preparación local y sus verificaciones; **no representa publicación en Gitea ni despliegue**. La documentación se mantiene en este PR de GitHub, que no sincroniza automáticamente los archivos operativos de Gitea.
