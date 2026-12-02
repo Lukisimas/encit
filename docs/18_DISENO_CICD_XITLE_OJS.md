@@ -719,3 +719,24 @@ Las rutas no coinciden. Por ello, la etapa `Image smoke tests` fallaría en esa 
 - No se ha construido ni publicado imagen alguna, ni se ha desplegado OJS.
 
 **Siguiente paso documental y de código:** corregir la ruta del smoke test en el Jenkinsfile local del repositorio operativo Gitea, después de verificar su rama, HEAD, estado y SHA actual. La corrección requiere autorización específica para editar ese archivo; su publicación requiere autorización separada. La validación completa del parser queda pendiente y no se afirmará como superada.
+
+
+## 23. Corrección de la ruta de archivos en el smoke test (2-dic-2026)
+
+Se actualizó únicamente la ruta comprobada por la etapa `Image smoke tests` del Jenkinsfile local del repositorio operativo Gitea `encit/encit-infrastructure`.
+
+- Antes: `test -d /var/www/ojs-files`.
+- Después: `test -d /var/ojs-files`.
+- Motivo: el Dockerfile de OJS crea `/var/ojs-files`; la ruta anterior no correspondía al volumen/directorio definido por la imagen.
+- SHA-256 del Jenkinsfile después de la corrección: `648fd8465c725ff5ef8cb199999c331934c03176a6ee56daf3b4c64f740e894e`.
+
+### Verificaciones realizadas
+
+- Se ejecutó `git fetch origin main` y se confirmó que HEAD local y remoto coinciden en `38537b1fe16d2416c596c72e16f16ef9b81d4992).
+- Antes de editar, el Jenkinsfile coincidía con el SHA esperado `5d1c2f284e670c8c87c380ce9c0dc3d767738469918c68c6c49431e626f6df59`.
+- La sustitución se condicionó a que la ruta anterior apareciera exactamente una vez.
+- La inspección posterior confirmó `test -d /var/ojs-files`.
+- `git diff --check` terminó sin reportar errores.
+- El checkout conserva tres archivos modificados: Jenkinsfile, Compose de producción y `.env.example` de producción. No se hizo commit ni push.
+
+Esta corrección no valida la sintaxis Declarative/Groovy ni ejecuta el pipeline. No se realizaron nuevas pruebas en Jenkins, no se creó/configuró ningún job, no se modificaron credenciales y no se construyó/publicó/desplegó ninguna imagen. Los tres archivos operativos continúan únicamente en el checkout local de Gitea y no se han publicado en el repositorio operativo.
