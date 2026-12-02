@@ -1142,6 +1142,17 @@ git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf017
 - El ContainerID de `encit-revista-test-db-1` antes y después de la operación fue el mismo. MariaDB no se recreó y permaneció `healthy`.
 - La salida de Compose mostró únicamente `db` y `web`; no se incluyó ningún otro servicio en la actualización.
 
+### Comprobación funcional básica de la portada y ruta de revista
+
+En la comprobación posterior, el administrador reportó:
+
+- La portada `/` respondió `HTTP 200` después de seguir redirecciones (URL final: `https://xitle.test.encit.unam.mx/`).
+- El HTML incluye el título `Open Journal Systems` y el cuerpo usa las clases `pkp_page_index pkp_op_index`, coherentes con el renderizado de una página de OJS/PKP.
+- La ruta `/index.php/index` respondió `HTTP 200` (URL final sin redirección adicional).
+- El filtro de los logs de los últimos diez minutos no encontró coincidencias con los patrones consultados para errores PHP fatales, excepciones no capturadas o errores de base de datos.
+
+Estos resultados acreditan que la aplicación entrega la portada y resuelve la ruta principal sin errores de aplicación visibles en la ventana de logs consultada. No constituyen una prueba exhaustiva de autenticación, operaciones de escritura, correo, carga de archivos ni flujos editoriales.
+
 ### Validación HTTP posterior a la actualización
 
 El administrador consultó `https://xitle.test.encit.unam.mx/` desde el host TEST y compartió los siguientes resultados:
