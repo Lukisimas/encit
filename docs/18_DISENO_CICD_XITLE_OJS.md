@@ -740,3 +740,40 @@ Se actualizó únicamente la ruta comprobada por la etapa `Image smoke tests` de
 - El checkout conserva tres archivos modificados: Jenkinsfile, Compose de producción y `.env.example` de producción. No se hizo commit ni push.
 
 Esta corrección no valida la sintaxis Declarative/Groovy ni ejecuta el pipeline. No se realizaron nuevas pruebas en Jenkins, no se creó/configuró ningún job, no se modificaron credenciales y no se construyó/publicó/desplegó ninguna imagen. Los tres archivos operativos continúan únicamente en el checkout local de Gitea y no se han publicado en el repositorio operativo.
+
+
+## 24. Revisión funcional estática del Jenkinsfile (2-dic-2026)
+
+Se revisó el Jenkinsfile local de `encit/encit-infrastructure` después de corregir la ruta del smoke test. La revisión no invocó Jenkins, su API, consola ni parser remoto.
+
+### Elementos coherentes en la definición revisada
+
+- El pipeline usa sintaxis estructural Declarative (`pipeline`, `agent`, `options`, `environment`, `stages`, `steps`).
+- El checkout de la aplicación solicita explícitamente la rama `main` de `encit/revista` y registra el SHA obtenido.
+- El contrato de aplicación exige Dockerfile, INI y `OJS_VERSION=3.5.0-6` antes de construir.
+- La construcción usa el contexto del checkout de la aplicación, no el contexto del repositorio de infraestructura.
+- El smoke test comprueba PHP, la plantilla de configuración y el directorio correcto `/var/ojs-files`.
+- La publicación se realiza con una etiqueta basada en el SHA de aplicación y se intenta recuperar la imagen publicada antes de consultar su digest.
+- No hay etapas de despliegue DEV/TEST/PROD en esta versión.
+
+Esta revisión es estática: no demuestra que el Jenkinsfile compile con la versión de Declarative Pipeline instalada ni que los pasos puedan ejecutarse correctamente en el agente.
+
+### Riesgos y dependencias pendientes
+
+1. **Tipo de job:** el guard depende de `BRANCH_NAME`, variable propia del contexto Multibranch. El diseño requiere configurar el pipeline como Multibranch y confirmar que la rama de infraestructura que contiene el Jenkinsfile se identifica como `main`. No se ha comprobado la configuración real de ningún job.
+2. **Agente Docker:** `agent any` permite asignar el trabajo a cualquier agente elegible. Las etapas requieren CLI Docker y acceso al daemon/Engine, además de permisos para construir, ejecutar, autenticar y publicar imágenes. Debe restringirse a un agente etiquetado y preparado si no todos cumplen el contrato. La disponibilidad de Docker CLI en la imagen Jenkins no demuestra por sí sola conectividad al daemon.
+3. **Credenciales:** `gitea-jenkins-token` y `gitea-registry` deben existir con tipos compatibles y permisos mínimos para lectura del repositorio y publicación en el paquete de imagen. Su existencia y alcance siguen sin verificarse.
+4. **Almacenamiento de autenticación Docker:** `docker login` usa el directorio de configuración predeterminado del usuario del agente. Conviene aislar `DOCKER_CONFIG` en un directorio temporal y eliminarlo en un bloque de limpieza, para evitar que el token quede persistido en el workspace o en el home del agente.
+5. **Inmutabilidad de etiqueta:** el tag `$APP_COMMIT` identifica el commit, pero no es intrínsecamente inmutable si el Registry permite sobrescribir tags. La referencia OCI por digest sí identifica el contenido; la política de inmutabilidad del Registry no se ha verificado.
+6. **Selección del digest:** `RepoDigests[0]` asume que el primer elemento corresponde al repositorio esperado. Es más robusto seleccionar y validar explícitamente el elemento que comienza por `$IMAGE@`.
+7. **Persistencia de trazabilidad:** el digest se asigna a `IMAGE_DIGEST` y se imprime en el log, pero no se publica como artefacto/metadata consumible por una promoción posterior. No existe en esta versión una etapa de promoción ni despliegue.
+
+### Resultado de validación
+
+- La ruta incorrecta del smoke test ya fue corregida y el diff no reportó errores de whitespace.
+- No se encontró en la evidencia disponible una ejecución de Groovy/Declarative parser local; la sintaxis no puede declararse validada por parser.
+- No se ejecutó el pipeline ni se hicieron nuevas pruebas en Jenkins.
+- No se configuró job, agente, credenciales ni Registry.
+- No se construyó, publicó ni desplegó una imagen.
+
+**Conclusión:** el Jenkinsfile tiene una estructura Declarative reconocible y el flujo principal es coherente con construir desde `main`, pero aún no está listo para declararse validado/operativo. Antes de habilitarlo deben resolverse las dependencias de job/agente/credenciales y endurecer la gestión del login y la selección/persistencia del digest. Cualquier modificación adicional del Jenkinsfile operativo requiere revisar de nuevo su estado y SHA antes de editarlo.
