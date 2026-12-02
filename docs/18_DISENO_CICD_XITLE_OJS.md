@@ -640,6 +640,7 @@ El archivo `/tmp/encit-Jenkinsfile` fue comprobado con `test -s` y se confirmó 
 ### Estado de validación y acciones pendientes
 
 - Jenkins está activo; `/api/json` y `/crumbIssuer/api/json` responden HTTP 200 cuando se ejecutan como solicitudes independientes con autenticación interactiva de `administrador`.
+- En la prueba aislada más reciente, una solicitud directa con `curl --user administrador` a `/crumbIssuer/api/json` volvió a responder `CRUMB: HTTP 200`. Esto confirma que la autenticación interactiva funciona para el GET aislado; todavía no valida la petición POST.
 - Los cuatro plugins requeridos están presentes con las versiones indicadas.
 - En un intento posterior, el bloque combinado volvió a detenerse durante la obtención de `/crumbIssuer/api/json` con HTTP 401; no llegó al endpoint `/pipeline-model-converter/validate`. La salida de terminal mostró además texto de comandos pegado/intercalado, por lo que la integridad de la entrada interactiva debe comprobarse antes de atribuir el fallo exclusivamente a Jenkins.
 - La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente**: no hay respuesta del parser ni una petición POST autenticada completada.
