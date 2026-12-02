@@ -1261,3 +1261,25 @@ El pipeline revisado no contiene actualmente etapas de despliegue TEST/PROD, apr
 Esta sección actualiza la secuencia de trabajo descrita al final de la sección 36: el paso inmediato realizado fue la revisión/corrección documental del contrato PROD en el repositorio de infraestructura, no un despliegue ni una nueva inspección operativa del host.
 
 La documentación del PR de GitHub registra los hallazgos y cambios reportados; no sincroniza automáticamente Gitea ni aplica cambios en los servidores.
+
+
+## 38. Validación estática del contrato Compose PROD
+
+**Fecha:** 2 de diciembre de 2026.
+
+Después de la revisión de los cambios locales en el repositorio Gitea `encit/encit-infrastructure`, se ejecutó una validación estática del Compose de producción en el host de pruebas, utilizando exclusivamente `repos/revista/deploy/production/.env.example` como archivo de interpolación.
+
+### Resultado
+
+- `docker compose config --quiet` terminó correctamente: sintaxis e interpolación válidas.
+- `docker compose config --images` resolvió los tres servicios OJS a `git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- MariaDB resolvió a `mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+- `git diff --check` terminó sin errores de whitespace en los tres archivos modificados.
+
+### Alcance y pendientes
+
+La validación fue estática. No descargó imágenes, no creó ni inició servicios, no ejecutó Jenkins y no modificó PROD. Tampoco constituye una prueba de arranque ni de conectividad entre servicios.
+
+Se identificó un pendiente de diseño en Jenkins: el digest publicado se conserva actualmente en una variable del pipeline y se imprime, pero no se genera un artefacto durable que permita a una etapa o proceso posterior consumir y verificar exactamente la imagen publicada. Antes de diseñar una promoción automatizada deberá decidirse cómo persistir el manifiesto de release (repositorio, commit, etiqueta y digest). No se modificó el Jenkinsfile para resolverlo en esta validación.
+
+Los tres archivos del repositorio Gitea continúan como modificaciones locales pendientes de revisión; no se hizo commit ni push. No se desplegó ni modificó PROD y no se ejecutaron migraciones. Esta documentación del PR GitHub no sincroniza Gitea ni aplica cambios en los servidores.
