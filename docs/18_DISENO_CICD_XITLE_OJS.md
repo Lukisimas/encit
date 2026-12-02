@@ -1055,3 +1055,32 @@ Este resultado demuestra que la imagen se construyó desde el commit integrado d
 - No se desplegó ni modificó PROD.
 
 El siguiente paso es validar la imagen nueva mediante un contenedor temporal aislado, sin montar los datos ni la configuración de la instancia TEST existente y sin interferir con sus puertos o servicios. La publicación al Registry y cualquier sustitución de la instancia TEST requieren autorización separada.
+
+
+## 33. Validación aislada de arranque de la imagen OJS construida desde main (2-dic-2026)
+
+El administrador autorizó ejecutar un contenedor temporal de la imagen local `encit/revista:ojs-3.5.0-6-main-21ae67c0`, sin volúmenes de la instancia TEST y sin conectarlo a su red.
+
+### Resultados observados
+
+- Image ID comprobado: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- Apache: `apache2ctl configtest` devolvió `Syntax OK`.
+- PHP: `8.3.37`.
+- Extensiones comprobadas y presentes: `bcmath`, `ftp`, `gd`, `intl`, `mysqli`, `pdo_mysql` y `zip`.
+- Archivos: presentes `/var/www/html/index.php`, `/var/www/html/config.TEMPLATE.inc.php` y `/var/ojs-files`.
+- No existe `/var/www/html/config.inc.php` en la imagen, conforme al diseño de configuración externa.
+- HTTP local: `200`.
+- Logs: Apache 2.4.71 con PHP 8.3.37 inició normalmente y atendió la solicitud GET / con estado 200.
+- Limpieza: el contenedor temporal fue eliminado correctamente.
+
+### Alcance y límites
+
+La prueba valida el arranque básico del contenedor, Apache, PHP, extensiones, archivos y respuesta HTTP. No valida conexión a MariaDB, instalación funcional de OJS, proxy HTTPS ni flujos de carga de archivos.
+
+El administrador confirmó que el contenedor temporal se ejecutó y eliminó. La instancia existente `https://xitle.test.encit.unam.mx/` no se modificó; no se montaron sus volúmenes ni se recrearon sus servicios.
+
+No se publicó la imagen al Registry, no se ejecutó Jenkins y no se desplegó PROD.
+
+### Siguiente etapa propuesta
+
+La imagen local superó el smoke test aislado. El paso siguiente puede ser revisar el contrato de despliegue y preparar la promoción/publicación al Registry, conservando el mismo artefacto por digest. La publicación y cualquier actualización de la instancia TEST deben autorizarse por separado.
