@@ -180,3 +180,34 @@ esté corregida. La copia temporal en `/tmp` se eliminó.
 Gitea responde por HTTPS con verificación TLS correcta. La configuración DNS de PROD
 continúa pendiente de resolver y verificar. No se descargó todavía la imagen OJS del
 Registry ni se iniciaron servicios OJS/MariaDB en PROD.
+
+### Diagnóstico de resolución DNS en PROD (2-dic-2026)
+
+Se ejecutaron comprobaciones de solo lectura en `produccion` después de que Docker no
+pudiera resolver `git.infra.encit.unam.mx` usando los resolvers institucionales.
+
+Resultados observados:
+
+- `/etc/resolv.conf` fue generado por `dhcpcd` y contiene los resolvers
+  `132.248.10.2` y `132.248.204.1`, además del dominio de búsqueda
+  `produccion.encit.unam.mx`.
+- `getent ahostsv4 git.infra.encit.unam.mx` no devolvió direcciones con la
+  configuración DNS actual.
+- La consulta directa `dig @10.129.100.1 git.infra.encit.unam.mx A` respondió
+  `NOERROR` y devolvió `10.129.100.2`.
+- La ruta hacia `10.129.100.1` utiliza el gateway `10.129.101.1`, interfaz
+  `ens15f0`, con origen `10.129.101.2`.
+- La prueba ICMP a `10.129.100.1` recibió 3 de 3 respuestas, sin pérdida.
+- `curl https://git.infra.encit.unam.mx/` falló con error 6
+  (`Could not resolve host`) y no estableció conexión HTTPS.
+
+La evidencia confirma que PROD alcanza por IP al DNS de TEST y que una consulta DNS
+directa a ese servidor resuelve el nombre interno. El fallo observado está en la
+resolución que utiliza actualmente PROD: sus resolvers institucionales no resolvieron
+el FQDN en esta prueba. Aún no se ha demostrado que el DNS de TEST acepte consultas
+TCP desde PROD ni que HTTPS funcione usando la resolución normal del sistema.
+
+No se modificaron resolvers, rutas, reglas de firewall ni servicios. La descarga de la
+imagen OJS no se realizó y no se iniciaron contenedores. **Pendiente:** determinar la
+política DNS prevista para PROD y validar el acceso al Registry con dicha configuración,
+sin introducir dependencias de producción hacia el DNS/segmento de TEST sin aprobación.
