@@ -77,12 +77,13 @@ confundirse con la raíz del repositorio de aplicación Gitea `encit/revista`.
 El árbol también contiene archivos equivalentes de otros proyectos, por lo que
 el contexto de construcción debe seleccionarse explícitamente para Revista Xitle.
 
-En la inspección compartida del Dockerfile, el contenido comienza con
+El contenido del Dockerfile compartido comienza con
 `FROM php:8.3-apache-bookworm`, declara `OJS_VERSION=3.5.0-5` y prepara
-dependencias PHP/Apache. La salida recibida termina en la instrucción que habilita
-módulos Apache y limpia apt; antes de modificar el pipeline debe confirmarse el
-archivo completo y que incluya la descarga/extracción de OJS. No asumir que una
-imagen construida desde ese archivo corresponde al artefacto funcional ya validado.
+dependencias PHP/Apache. El archivo termina después de habilitar módulos Apache y
+limpiar apt; no contiene instrucciones para descargar, extraer ni instalar el
+paquete OJS, ni copia código de aplicación a la imagen. Por tanto, tal como está,
+no construye por sí solo una imagen OJS funcional y no debe confundirse con la
+imagen validada `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
 
 El Compose DEV y TEST mostrado utiliza
 `${REGISTRY}/encit/ojs:${IMAGE_TAG}`, mientras que el artefacto OJS publicado
@@ -98,3 +99,14 @@ referencia recuperada en la búsqueda documental fue `checkout scm`. Aún debe
 identificarse la configuración efectiva del job Jenkins (repositorio SCM,
 rama y Script Path / tipo de job) antes de cambiar el pipeline. No se ha iniciado
 ningún servicio ni modificado PROD como resultado de esta inspección.
+
+
+## Corrección de revisión del Dockerfile (2-dic-2026)
+
+Se confirma que `repos/revista/image/Dockerfile` termina en la instalación de
+extensiones PHP, habilitación de módulos Apache y limpieza de apt. No hay una
+etapa posterior de descarga/extracción del tarball OJS ni una copia del código OJS.
+La afirmación previa de que el Dockerfile instalaba OJS era incorrecta. Antes de
+usar el pipeline para construir/promover imágenes, debe corregirse y validarse el
+Dockerfile contra la imagen OJS funcional ya probada. No se ha ejecutado un build
+ni se ha iniciado o desplegado ningún servicio durante esta revisión.
