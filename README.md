@@ -59,6 +59,47 @@ repositorio, los stacks, los servicios y las rutas persistentes.
 
 El estado reportado del registro DNS y las pruebas de resolución pública, conectividad HTTP/HTTPS y prerrequisitos de Certbot se documentan en [`docs/15_VALIDACION_PUBLICA_XITLE.md`](docs/15_VALIDACION_PUBLICA_XITLE.md). No solicitar el certificado hasta completar desde una red externa la resolución DNS y la prueba de acceso HTTP por TCP/80.
 
+## Mapa de repositorios y fuente de verdad (2-dic-2026)
+
+**No confundir estos tres repositorios:**
+
+| Repositorio | Función | Qué contiene / qué gobierna |
+|---|---|---|
+| Gitea encit/encit-infrastructure | **Fuente operativa de infraestructura** | Compose y plantillas por sistema/entorno bajo repos/<sistema>/deploy/; Jenkinsfiles, proxy y plataforma común. El checkout Jenkins observado es /srv/encit/data/jenkins/home/workspace/prueba-gitea. |
+| Gitea encit/revista | **Implementación de la imagen OJS** | Dockerfile/imagen, configuración PHP y código de construcción OJS. No sustituye al repositorio maestro de infraestructura. |
+| GitHub Lukisimas/encit | **Documentación, revisión y espejo documental** | PR #1, arquitectura, evidencias y una copia versionada de manifiestos para revisión. Sus archivos no se aplican automáticamente al Gitea operativo ni al host. |
+
+### Ruta canónica del Compose que utiliza el flujo de infraestructura
+
+En el checkout Jenkins de encit/encit-infrastructure, la ruta es:
+
+- Producción: repos/revista/deploy/production/docker-compose.yml
+- Plantilla PROD: repos/revista/deploy/production/.env.example
+- TEST: repos/revista/deploy/testing/docker-compose.yml
+- DEV: repos/revista/deploy/development/docker-compose.yml
+- Pipeline: repos/revista/ci/Jenkinsfile
+
+La ruta es relativa a la raíz del repositorio encit/encit-infrastructure, no a
+repos/revista. Si ya se está dentro de repos/revista, la ruta relativa será
+deploy/production/docker-compose.yml. No mezclar ambos contextos ni asumir que
+un checkout de Jenkins es otro repositorio Git independiente: verificar git rev-parse
+--show-toplevel, remoto, rama y HEAD una sola vez al iniciar una revisión.
+
+### Regla de precedencia
+
+Para saber qué Compose **se utiliza realmente**, consultar primero el checkout del
+repositorio Gitea encit/encit-infrastructure asociado al pipeline/ejecución concreta,
+incluyendo su rama y commit. El archivo del PR GitHub es documentación/espejo de revisión,
+no prueba de que ese contenido esté desplegado o sea el que Jenkins consumió. Registrar
+por separado SHA/commit de Gitea y SHA/commit de GitHub; nunca inferir sincronización
+entre ambos. El repositorio Gitea encit/revista gobierna la construcción de la imagen,
+no la ubicación del Compose operativo.
+
+**Prohibido inferir equivalencia por nombres de archivo o carpetas iguales.** Si los
+manifiestos difieren, informar la diferencia y cuál checkout/commit ejecutó Jenkins;
+no repetir inspecciones de rutas ya establecidas salvo que cambie el pipeline, el checkout,
+la rama o el commit.
+
 ## Estructura
 
 - `repos/infrastructure`: plataforma común, reverse proxies, Jenkins/Gitea y plantillas de red.
