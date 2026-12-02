@@ -423,12 +423,13 @@ los cambios incorporados después en `5ecf8c1`.
 
 ### Bloqueos de despliegue conocidos
 
-Los Compose actuales de DEV y TEST todavía declaran
-`git.infra.encit.unam.mx/encit/ojs` y la referencia de versión histórica
-`3.5.0-5`; el artefacto validado está publicado en el namespace
-`encit/revista` y corresponde a OJS 3.5.0-6. Por tanto, las etapas de
-despliegue DEV/TEST no deberán habilitarse hasta alinear y revisar esos
-manifiestos. Esta decisión no autoriza modificar los archivos DEV/TEST.
+En la inspección inicial, los Compose de DEV y TEST declaraban
+`git.infra.encit.unam.mx/encit/ojs:3.5.0-5`, incompatible con el artefacto
+validado en `encit/revista` para OJS 3.5.0-6. La alineación de esos cuatro
+archivos se autorizó posteriormente y su preparación local queda registrada
+en la sección 17. Las etapas de despliegue continúan bloqueadas hasta que los
+cambios se publiquen en Gitea, se revise el contrato completo y se valide la
+referencia de imagen definitiva.
 
 La fuente operativa de Jenkins sigue siendo el repositorio Gitea
 `encit/encit-infrastructure`; el repositorio GitHub de este PR conserva la
@@ -440,3 +441,76 @@ los repositorios Gitea.
 este pipeline ni se han desplegado servicios. La implementación del Jenkinsfile
 y los manifiestos sigue pendiente de los cambios autorizados y de resolver los
 bloqueos anteriores.
+
+
+## 17. Alineación del contrato de imagen en DEV y TEST (2-dic-2026)
+
+Se autorizó alinear los dos Compose de DEV/TEST y sus plantillas
+`.env.example` con el namespace real del artefacto OJS 3.5.0-6. La fuente
+operativa se actualizó primero desde Gitea `main` y se verificó que el
+checkout local estuviera limpio antes de preparar los cambios.
+
+### Fuente y archivos de entrada
+
+Repositorio Gitea: `encit/encit-infrastructure`  
+Rama: `main`  
+HEAD remoto y `FETCH_HEAD` verificados:  
+`a75ab4ed642f7c890098356790ad822661c37ec5`
+
+SHA-256 de los cuatro archivos antes de la modificación:
+
+| Archivo | SHA-256 inicial |
+|---|---|
+| `repos/revista/deploy/development/docker-compose.yml` | `63484c1e2ea7f8e278c43d8a54e2eb799d4a9fe75ae74cdcdb974bc63abced35` |
+| `repos/revista/deploy/development/.env.example` | `f149d7fc6e789670dbea28478f4beb5d45547f29a527f67a0c57675319e5d5f9` |
+| `repos/revista/deploy/testing/docker-compose.yml` | `3947ccf6d082f543cb145a2d0c054e0c09f0e6dec18e5f9be12250e52e5eb4e7` |
+| `repos/revista/deploy/testing/.env.example` | `15455a47ae9c8e9eba3750a5ea71200ccf94f3978c8f1176749fbc941401ffe4` |
+
+### Contrato preparado
+
+- Los servicios `web`, `worker` y `scheduler` de ambos Compose usan
+  `${OJS_IMAGE:?Define OJS_IMAGE con una referencia validada}`.
+- Se elimina la composición de imagen mediante `REGISTRY` + `IMAGE_TAG`.
+- Las plantillas DEV y TEST declaran `OJS_IMAGE` con el namespace
+  `git.infra.encit.unam.mx/encit/revista` y la versión OJS `3.5.0-6`.
+- El sufijo `REPLACE_WITH_TESTED_TAG` es deliberadamente un placeholder:
+  debe sustituirse por una etiqueta realmente publicada y validada. Para una
+  liberación inmutable se puede proporcionar una referencia por digest OCI
+  (`repositorio@sha256:...`).
+- Se conservaron las diferencias de entorno: nombres Compose, URL pública,
+  alias de red, rutas persistentes, sandbox, SMTP y parámetros MariaDB.
+- No se modificaron el Compose ni la plantilla de PROD en esta alineación.
+
+### SHA-256 de los archivos preparados localmente
+
+| Archivo | SHA-256 resultante |
+|---|---|
+| `repos/revista/deploy/development/docker-compose.yml` | `772c32b64609764cd4f58e9dcf1989c9bb566af52be0c5195062206282b1109a` |
+| `repos/revista/deploy/development/.env.example` | `32de26e098aa38613ff2c84df385f16f4b4ec2dd4ca8fb0d383de829d5cf7e12` |
+| `repos/revista/deploy/testing/docker-compose.yml` | `95643527bd9b6689fe5d09bc5598fce9c7b680739a1d11ffd4a12c10a0314d5b` |
+| `repos/revista/deploy/testing/.env.example` | `61049c5d40a699bad698c275963f7786c8f40e198b6f8caef440343ef240694f` |
+
+### Validaciones realizadas
+
+- `docker compose config --quiet` con la plantilla `.env.example` de DEV:
+  correcto.
+- `docker compose config --quiet` con la plantilla `.env.example` de TEST:
+  correcto.
+- `git diff --check`: correcto.
+- Diff revisado: sólo se sustituyó la referencia de imagen en los tres
+  servicios de aplicación de cada Compose y las dos variables de imagen de
+  cada plantilla.
+- El HEAD local permaneció en
+  `a75ab4ed642f7c890098356790ad822661c37ec5`; los cuatro archivos quedaron
+  modificados y sin commit.
+
+### Estado y límites
+
+Esta evidencia corresponde a una **preparación local en el checkout de
+`pruebas`**, no a una publicación en Gitea. No se ha hecho commit ni push,
+no se han iniciado servicios y no se ha desplegado DEV, TEST ni PROD. Tampoco
+se ha comprobado mediante pull que la etiqueta placeholder exista en el
+Registry. Antes de habilitar despliegues se deberá sustituirla por una
+referencia publicada y verificada, publicar los cambios autorizados en
+Gitea y validar la configuración efectiva con el archivo `.env` real
+protegido (sin mostrar ni registrar sus secretos).
