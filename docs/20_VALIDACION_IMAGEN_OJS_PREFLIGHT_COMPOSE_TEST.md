@@ -1825,3 +1825,62 @@ Registry y digest, salvo que cambien esos componentes o aparezca un error nuevo.
 del checkout Gitea que consume Jenkins con su copia GitHub y registrar los dos commits
 y hashes. Después trabajar únicamente las diferencias reales; no volver a inspeccionar
 la estructura del repositorio ni a repetir validaciones de infraestructura ya cerradas.
+
+
+## 46. Reconciliación de la imagen publicada frente al Jenkinsfile (2-dic-2026)
+
+La diferencia entre la imagen ya descargada en PROD y las referencias que
+aparecen en los manifiestos/Jenkinsfile es consecuencia de dos etapas distintas
+del trabajo; no debe interpretarse como que Jenkins haya construido una imagen
+con otra versión.
+
+### Artefacto efectivamente construido y publicado
+
+La imagen OJS se construyó y validó en TEST desde el repositorio de aplicación
+Gitea `encit/revista`, con el paquete oficial **OJS 3.5.0-6**. La imagen local
+de validación utilizó la etiqueta `encit/revista:ojs-3.5.0-6-test`.
+Una vez validada, se publicó en Gitea Container Registry **sin reconstruirla**
+y sin el sufijo local de prueba:
+
+- Referencia publicada: `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
+- Digest/ID: `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+- La publicación conservó el mismo artefacto que ejecutaba el contenedor TEST;
+  el digest del Registry coincidió con el ID de imagen local.
+
+La descarga autenticada en PROD comprobó ese mismo ID/RepoDigest. Esta decisión
+materializa el principio build-once/promote-many: publicar el artefacto validado,
+no reconstruirlo para PROD. El tag local `-test` distingue la referencia local
+de validación; su ausencia en la referencia de Registry fue deliberada.
+
+### Por qué no coincide con los archivos del pipeline
+
+El Jenkinsfile del repositorio maestro Gitea `encit/encit-infrastructure`
+(raíz del checkout Jenkins, commit
+`a75ab4ed642f7c890098356790ad822661c37ec5`) todavía contiene:
+
+- `IMAGE=${REGISTRY}/encit/ojs`, en lugar del namespace publicado
+  `encit/revista`.
+- `OJS_VERSION='3.5.0-5'`, en lugar del paquete utilizado, OJS `3.5.0-6`.
+- Un comando de build con ruta/contexto que no corresponde al checkout
+  completo observado, donde el Dockerfile de Revista Xitle está en
+  `repos/revista/image/Dockerfile` y su contexto requerido es
+  `repos/revista`.
+
+Ese Jenkinsfile es un borrador versionado desfasado y **no fue el mecanismo
+que construyó/publicó la imagen que ya se validó**. No hay evidencia de que
+un job Jenkins de Revista Xitle haya ejecutado ese pipeline; el job productivo
+aún no se ha configurado. La discrepancia es del contrato pendiente del pipeline,
+no una discrepancia del contenido del artefacto descargado: la identidad
+criptográfica del artefacto publicado está comprobada por el digest anterior.
+
+### Estado y tratamiento
+
+- La referencia real que debe reconocer Compose es
+  `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`, o preferentemente
+  su digest OCI para despliegues inmutables.
+- No sustituirla por `encit/ojs` ni reconstruir la imagen en PROD.
+- Al implementar el pipeline, alinear namespace, versión y contexto de build
+  con el repositorio y Dockerfile reales, y promover exactamente el digest
+  validado en TEST.
+- La imagen está descargada en PROD, pero no se han iniciado contenedores
+  OJS/MariaDB ni se ha desplegado la aplicación.
