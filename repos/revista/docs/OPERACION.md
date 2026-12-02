@@ -31,11 +31,9 @@ Verificar los logs y el estado healthy de MariaDB antes de iniciar OJS.
 - DEV/TEST: `sandbox=On`, Mailpit.
 - PROD: `sandbox=Off`, SMTP institucional.
 - Revisar logs del `worker` y `scheduler`.
-- `worker` y `scheduler` ejecutan como UID/GID 33:33 (`www-data`). **La topología de red
-  debe leerse del Compose vigente**: la revisión del Compose versionado de infraestructura
-  del 2-dic-2026 encontró los tres servicios (`web`, `worker` y `scheduler`) conectados a
-  `ojs_internal` y `encit_prod_edge`. Por tanto, no está aplicado el aislamiento de red
-  previsto para `worker` y `scheduler`; no asumir que sólo `web` tiene acceso a la red edge.
+- `worker` y `scheduler` ejecutan como UID/GID 33:33 (`www-data`). La topología de red
+  debe verificarse en el Compose del repositorio Gitea `encit/encit-infrastructure`
+  y en el commit consumido por Jenkins; no inferirla desde el espejo GitHub.
 
 ## Preparación de persistencia en producción (1-dic-2026)
 
@@ -683,27 +681,38 @@ ni confundir este repositorio con `encit/revista`, que contiene la implementaci�
 de la imagen OJS. No pedir nuevamente al administrador que identifique la ubicación
 del Compose mientras no cambie la estructura del repositorio.
 
-### Hallazgos del Compose que sí requieren corrección
+### Reconciliación de Compose: Gitea operativo frente al espejo GitHub (2-dic-2026)
 
-La revisión del Compose y de la plantilla de producción encontró tres discrepancias
-con el estado de PROD documentado:
+La inspección del checkout Jenkins de Gitea encit/encit-infrastructure confirmó
+la fuente operativa y la ruta:
+repos/revista/deploy/production/docker-compose.yml, relativa a la raíz del
+repositorio maestro. El checkout observado fue
+/srv/encit/data/jenkins/home/workspace/prueba-gitea, remoto
+http://gitea:3000/encit/encit-infrastructure.git, rama main,
+HEAD a75ab4ed642f7c890098356790ad822661c37ec5. El SHA-256 observado del Compose
+en ese checkout fue
+099b61bb57c18e5bf5abe516f64416bcbe314100341252822862b937bb36cfab.
 
-1. MariaDB usa la etiqueta flotante `mariadb:11.8`; debe fijarse a una versión
-   aprobada y, para despliegue reproducible, a su digest.
-2. La imagen web/worker/scheduler se construye como
-   `${REGISTRY}/encit/ojs:${IMAGE_TAG}`, pero el artefacto publicado y descargado
-   en PROD es
-   `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
-   La plantilla aún contiene `IMAGE_TAG=3.5.0-5-REPLACE_WITH_TESTED_TAG`.
-   La referencia Compose/plantilla no selecciona el artefacto OJS validado.
-3. Los tres servicios (`web`, `worker` y `scheduler`) están conectados a
-   `encit_prod_edge`, además de `ojs_internal`. Esto contradice el aislamiento
-   previsto: únicamente `web` debe conectarse a la red edge; `worker` y
-   `scheduler` deben permanecer en `ojs_internal`.
+**No confundir ese archivo con la copia del PR GitHub** Lukisimas/encit
+en repos/revista/deploy/production/docker-compose.yml. Son repositorios y
+commits diferentes. La copia GitHub del PR tiene cambios de MariaDB por digest y
+aislamiento de red que no se deben dar por aplicados en Gitea ni en PROD. La
+inspección de la copia del PR no sustituye la lectura del checkout Jenkins.
 
-Estos son hallazgos de revisión estática del Compose; no se modificó el Compose,
-la plantilla ni el checkout de Gitea. No se ejecutó `docker compose up` ni se
-iniciaron servicios.
+En el Compose del checkout Gitea inspeccionado se observaron estas diferencias
+respecto del artefacto y arquitectura aprobados:
+
+1. MariaDB usa la etiqueta flotante mariadb:11.8, sin versión/digest fijado.
+2. Web/worker/scheduler usan la referencia ${REGISTRY}/encit/ojs:${IMAGE_TAG}, pero la
+   imagen descargada y verificada en PROD es
+   git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6. La plantilla de
+   producción todavía contiene IMAGE_TAG=3.5.0-5-REPLACE_WITH_TESTED_TAG.
+3. worker y scheduler también están conectados a encit_prod_edge, además de
+   ojs_internal. La intención arquitectónica es que sólo web se conecte a edge.
+
+Estos resultados corresponden exclusivamente al checkout Gitea/commit indicado.
+No modificar ni ejecutar Compose desde esta revisión. Las copias de GitHub, Gitea
+y el host no deben considerarse equivalentes sin comparar sus commits y archivos.
 
 ### Validaciones que ya no deben repetirse
 
@@ -739,3 +748,34 @@ anteriores y después realizar una validación estática única con el archivo
 Estas comprobaciones no autorizan el despliegue. No generar configuración OJS,
 no crear/modificar secretos, no ejecutar `docker compose up` y no iniciar
 contenedores hasta recibir autorización específica.
+
+
+## Precedencia de repositorios y configuración operativa (2-dic-2026)
+
+- **Gitea encit/encit-infrastructure:** fuente operativa de Compose, plantillas
+  .env.example, Jenkinsfile y configuración de proxy. Ruta de Revista Xitle:
+  repos/revista/deploy/<entorno>/, relativa a la raíz del repositorio.
+- **Gitea encit/revista:** implementación de la imagen OJS (Dockerfile,
+  PHP/Apache y scripts de imagen). No es la fuente del Compose maestro.
+- **GitHub Lukisimas/encit:** documentación, evidencias y espejo para revisión.
+  Los archivos del PR no se aplican automáticamente a Gitea ni al servidor.
+
+Para cada revisión futura, identificar una vez el checkout Jenkins con
+git rev-parse --show-toplevel, git remote -v, git branch --show-current y
+git rev-parse HEAD. Después usar la ruta canónica del manifiesto desde esa raíz y
+registrar SHA del archivo. No volver a pedir la ubicación del Compose ni repetir
+el inventario de estructura si no cambió el repositorio, pipeline, rama o commit.
+
+### Corrección de discrepancias de análisis anteriores
+
+El análisis del 2-dic-2026 que atribuyó al Compose de producción MariaDB fijada por
+digest y workers/scheduler aislados se basó en la copia de GitHub del PR, no en el
+Compose operativo de Gitea. Esas correcciones existen en la copia del PR, pero no
+están demostradas en el checkout Gitea inspeccionado. Por tanto, permanecen como
+pendientes de aplicar al repositorio operativo, con revisión y autorización
+específicas. No afirmar que están desplegadas.
+
+La imagen OJS sí está descargada y verificada en PROD:
+git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6, ID/RepoDigest
+sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071.
+No repetir DNS/TLS/login/pull para el mismo Registry y digest salvo cambio o error nuevo.
