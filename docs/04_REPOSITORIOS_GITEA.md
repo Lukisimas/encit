@@ -163,3 +163,34 @@ Estos hallazgos describen los archivos del commit de Gitea indicado; no prueban
 que esos manifiestos estén aplicados en producción ni que el job Jenkins use
 actualmente ese Jenkinsfile. No se ha iniciado ningún servicio, hecho un build,
 ejecutado un despliegue ni modificado el host PROD.
+
+
+## Reconciliación consciente de la imagen OJS publicada (2-dic-2026)
+
+La imagen descargada y verificada en PROD **no fue generada por el Jenkinsfile actual**.
+Se construyó y validó previamente en TEST desde el repositorio de aplicación
+Gitea `encit/revista`, con el paquete oficial OJS **3.5.0-6**. Se publicó
+manualmente, sin reconstruir el artefacto validado, con la referencia:
+
+`git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`
+
+El digest publicado y descargado es
+`sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+Coincide con el ID de imagen validado en TEST y con el RepoDigest observado
+en PROD. En TEST se conservó la etiqueta local
+`encit/revista:ojs-3.5.0-6-test`; el sufijo `-test` identifica la etiqueta
+local de validación, no otra versión del producto. La publicación en Registry
+omitió deliberadamente ese sufijo.
+
+La discrepancia con Gitea `encit/encit-infrastructure` es real y debe
+corregirse al diseñar el pipeline: su Jenkinsfile todavía declara
+`IMAGE=${REGISTRY}/encit/ojs` y `OJS_VERSION=3.5.0-5`, mientras que el
+artefacto real está publicado en `encit/revista:ojs-3.5.0-6`. Ese Jenkinsfile
+no produjo el artefacto ya validado; no se debe atribuir retrospectivamente
+la publicación a Jenkins ni reconstruir PROD para resolver la diferencia.
+La alineación futura debe conservar el namespace y versión efectivos y adoptar
+el flujo build-once/promote-many por digest OCI documentado en
+`docs/18_DISENO_CICD_XITLE_OJS.md`.
+
+La imagen en PROD está descargada y verificada, pero **no está ejecutándose**:
+no se han iniciado los contenedores OJS/MariaDB ni desplegado la aplicación.
