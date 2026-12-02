@@ -100,7 +100,23 @@ El error ocurrió antes de autenticar al usuario y antes de descargar capas. Por
 demuestra un problema de credenciales ni la inexistencia del paquete. La imagen no se
 descargó y no se inició ni recreó ningún contenedor OJS.
 
-**Siguiente diagnóstico:** comprobar en PROD la configuración DNS efectiva, la resolución
-del FQDN con el resolver configurado y la consulta al DNS de TEST
-(`10.129.100.1`), además de la ruta IP hacia ese resolver. No se han cambiado DNS,
-rutas ni reglas de firewall. La descarga autenticada desde PROD queda pendiente.
+El diagnóstico posterior en PROD confirmó:
+
+- `/etc/resolv.conf` contiene los resolvers institucionales `132.248.10.2` y
+  `132.248.204.1`; `getent ahostsv4` no resolvió el FQDN con la configuración actual.
+- La consulta directa a `10.129.100.1` resolvió `git.infra.encit.unam.mx` a
+  `10.129.100.2`, tanto por UDP como por TCP.
+- La ruta hacia `10.129.100.1` usa `10.129.101.1`, interfaz `ens15f0`, origen
+  `10.129.101.2`.
+- La conexión TCP a `10.129.100.2:443` está abierta.
+- La prueba HTTPS con `curl --cacert` no llegó a validar el certificado: curl devolvió
+  error 77 porque no pudo abrir
+  `/usr/local/share/ca-certificates/encit-internal-root-ca.crt`. Esto no demuestra un
+  defecto del certificado presentado por Gitea; falta comprobar la ubicación/instalación
+  de la CA interna en PROD.
+
+No se han cambiado DNS, rutas, reglas de firewall ni almacenes de certificados. Tampoco se
+descargó la imagen en PROD ni se iniciaron servicios. **Pendiente:** localizar/verificar la
+CA interna en PROD, validar TLS y después repetir la descarga autenticada comprobando que
+el ID de imagen sea exactamente
+`sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
