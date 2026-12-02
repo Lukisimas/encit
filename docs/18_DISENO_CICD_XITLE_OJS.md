@@ -514,3 +514,37 @@ Registry. Antes de habilitar despliegues se deberá sustituirla por una
 referencia publicada y verificada, publicar los cambios autorizados en
 Gitea y validar la configuración efectiva con el archivo `.env` real
 protegido (sin mostrar ni registrar sus secretos).
+
+
+## 18. Publicación de la alineación DEV/TEST en Gitea (2-dic-2026)
+
+Se completó la publicación de los cuatro archivos autorizados en el repositorio operativo Gitea `encit/encit-infrastructure`, rama `main`.
+
+### Commit publicado
+
+- Commit: `38537b1fe16d2416c596c72e16f16ef9b81d4992`
+- Asunto: `Align OJS DEV and TEST image references`
+- Rama: `main`
+- La operación avanzó desde `a75ab4ed642f7c890098356790ad822661c37ec5` hasta el commit indicado.
+- El push terminó correctamente y la verificación posterior confirmó que el HEAD remoto coincide con el HEAD local.
+- El árbol de trabajo quedó limpio.
+
+### Archivos publicados y SHA-256
+
+| Archivo | SHA-256 |
+|---|---|
+| `repos/revista/deploy/development/docker-compose.yml` | `772c32b64609764cd4f58e9dcf1989c9bb566af52be0c5195062206282b1109a` |
+| `repos/revista/deploy/development/.env.example` | `32de26e098aa38613ff2c84df385f16f4b4ec2dd4ca8fb0d383de829d5cf7e12` |
+| `repos/revista/deploy/testing/docker-compose.yml` | `95643527bd9b6689fe5d09bc5598fce9c7b680739a1d11ffd4a12c10a0314d5b` |
+| `repos/revista/deploy/testing/.env.example` | `61049c5d40a699bad698c275963f7786c8f40e198b6f8caef440343ef240694f` |
+
+### Validación y alcance
+
+- Las dos validaciones `docker compose config --quiet` (DEV y TEST) finalizaron correctamente antes del commit.
+- `git diff --check` y `git diff --cached --check` finalizaron correctamente.
+- El commit contiene exactamente los cuatro archivos indicados: 8 inserciones y 10 eliminaciones.
+- No se modificaron archivos de PROD ni el Jenkinsfile.
+- No se iniciaron contenedores, no se ejecutaron despliegues y no se alteraron servicios.
+- El valor `REPLACE_WITH_TESTED_TAG` sigue siendo un placeholder; no representa una etiqueta verificada en el Registry. No debe desplegarse hasta sustituirlo por una referencia real validada, preferentemente por digest OCI.
+
+Esta publicación sustituye el estado de “preparación sólo local” descrito en la sección 17. La sección 17 conserva la evidencia histórica de preparación y validación previa al commit.
