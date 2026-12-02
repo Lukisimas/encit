@@ -846,3 +846,28 @@ SHA-256 observados en el checkout local Gitea después de la corrección/validac
 La validación confirma la sintaxis y la estructura del modelo Compose resuelto, no la disponibilidad real de la imagen. El `.env.example` conserva deliberadamente la referencia de ejemplo `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6-REPLACE_WITH_TESTED_TAG`; debe sustituirse por la referencia inmutable de un artefacto cuya promoción haya sido aprobada antes de cualquier despliegue.
 
 No se inició ni recreó ningún contenedor; no se conectó a PROD, no se modificó su almacenamiento y no se ejecutaron migraciones ni pruebas de aplicación. Los tres archivos operativos permanecen modificados únicamente en el checkout local de Gitea, rama `main`, cuyo HEAD local y remoto se verificó en `38537b1fe16d2416c596c72e16f16ef9b81d4992`. No se hizo commit ni push al repositorio operativo.
+
+
+## 27. Fijación del digest de imagen en el entorno PROD (2-dic-2026)
+
+Se sustituyó en el checkout local del repositorio operativo Gitea `encit/encit-infrastructure` la referencia de ejemplo de imagen de producción por el digest OCI del artefacto OJS 3.5.0-6 previamente publicado y verificado.
+
+### Referencia configurada
+
+```dotenv
+OJS_IMAGE=git.infra.encit.unam.mx/encit/revista@sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071
+```
+
+La referencia usa digest, no una etiqueta mutable. El artefacto corresponde a la imagen previamente descargada y verificada en PROD; esta modificación sólo fija la referencia declarada en el archivo de ejemplo, no ejecuta una promoción ni un despliegue.
+
+### Verificaciones reportadas
+
+- Se ejecutó `git fetch origin main` antes de la edición.
+- La sustitución se aplicó sobre la línea `OJS_IMAGE` del archivo `repos/revista/deploy/production/.env.example`.
+- SHA-256 del archivo después de la edición: `73a8660f74690eb4e08f1a70b9b712ade270a2a63b458d3b16505e79a62a136b`.
+- `docker compose config --quiet` terminó correctamente con el archivo de ejemplo.
+- El modelo Compose resuelto en JSON confirmó que `web`, `worker` y `scheduler` usan exactamente la misma referencia por digest indicada arriba.
+
+### Alcance
+
+La validación corresponde a la configuración Compose y a la coherencia de la referencia de imagen entre los tres servicios. No se inició ni recreó ningún contenedor, no se ejecutó OJS ni MariaDB, no se modificó el host PROD y no se realizaron migraciones o pruebas HTTP. El cambio permanece sin commit ni push en el checkout local de Gitea; la documentación de este PR registra el resultado, pero no publica ni sincroniza los archivos operativos.
