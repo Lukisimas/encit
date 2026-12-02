@@ -1346,3 +1346,30 @@ La autorización para continuar no equivale a autorización para desplegar OJS n
 
 No se ha creado todavía el job ni ejecutado un build desde esta documentación. La configuración real y sus resultados deberán registrarse después de que el administrador los aplique y comparta la evidencia correspondiente.
 
+
+
+## 42. Commit y publicación de los cambios del contrato PROD y Jenkinsfile en Gitea
+
+**Fecha:** 2 de diciembre de 2026.
+
+El administrador confirmó la creación y publicación del commit `4d229639c919503ec33747fa79db93af98a244ef` en la rama `main` del repositorio operativo Gitea `encit/encit-infrastructure`.
+
+El commit contiene exclusivamente los tres archivos revisados en las secciones 37–39:
+
+- `repos/revista/deploy/production/docker-compose.yml`
+- `repos/revista/deploy/production/.env.example`
+- `repos/revista/ci/Jenkinsfile`
+
+### Resultado
+
+La salida de `git push origin main` confirmó la actualización remota de `38537b1` a `4d22963` (`main -> main`). La operación de publicación terminó correctamente. Antes del push se había confirmado que el commit local existía y que la referencia remota seguía en el commit anterior; el primer intento de autenticación falló por credenciales incorrectas, pero el reintento autenticado publicó el commit.
+
+### Alcance y límites
+
+- El cambio quedó publicado en Gitea `main`; no se modificaron otros archivos.
+- La publicación de los manifiestos no ejecutó `docker compose up`, no descargó imágenes ni inició/recreó servicios.
+- No se desplegó OJS en PROD, no se ejecutaron migraciones ni se modificaron datos persistentes.
+- El job de Jenkins sigue pendiente de creación/configuración y el Jenkinsfile aún no ha sido ejecutado por Jenkins.
+- La publicación en Gitea no modifica ni sincroniza automáticamente este PR de documentación de GitHub.
+
+Este hito cierra la revisión y publicación de los tres cambios operativos autorizados. El siguiente paso continúa siendo configurar el job persistente de Jenkins desde SCM y verificar su configuración antes de ejecutar el pipeline de build/publicación; no incluye despliegue.
