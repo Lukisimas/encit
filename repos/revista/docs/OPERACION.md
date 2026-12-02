@@ -211,3 +211,22 @@ No se modificaron resolvers, rutas, reglas de firewall ni servicios. La descarga
 imagen OJS no se realizó y no se iniciaron contenedores. **Pendiente:** determinar la
 política DNS prevista para PROD y validar el acceso al Registry con dicha configuración,
 sin introducir dependencias de producción hacia el DNS/segmento de TEST sin aprobación.
+
+### Aclaración de arquitectura DNS para `*.infra.encit.unam.mx` (2-dic-2026)
+
+El administrador confirma que los nombres bajo `*.infra.encit.unam.mx` son
+**internos** y deben resolverse únicamente mediante la infraestructura DNS de ENCiT
+configurada en OPNsense, instalado en el servidor `132.247.168.166`. Estos nombres
+no deben publicarse ni resultar visibles/resolubles desde redes externas.
+
+Por tanto, la ausencia de resolución de `git.infra.encit.unam.mx` en los resolvers
+institucionales de PROD no debe tratarse como un defecto que haya que corregir mediante
+DNS público o delegación externa. La consulta directa a `10.129.100.1` que devolvió
+`10.129.100.2` demuestra que el DNS de OPNsense/ENCiT respondió desde PROD en esa
+prueba; el siguiente diagnóstico debe verificar la interfaz/dirección de OPNsense que
+deben utilizar los clientes de PROD y la configuración de overrides/ACL, sin hacer
+públicos los registros internos.
+
+No se deben crear registros públicos para `*.infra.encit.unam.mx`, ni cambiar PROD
+para usar resolvers externos con el propósito de resolver esos nombres. Cualquier ajuste
+de DNS debe conservar la resolución privada y el aislamiento respecto de redes externas.
