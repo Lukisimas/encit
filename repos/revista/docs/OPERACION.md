@@ -85,3 +85,22 @@ La publicación acredita que el artefacto fue aceptado por el Registry; todavía
 verificado una descarga autenticada desde PROD. No se descargó la imagen en PROD ni se
 iniciaron servicios allí. La autenticación de Docker se realizó con un directorio temporal
 bajo `/run`, eliminado al terminar el bloque de comandos.
+
+## Verificación de acceso al Registry desde producción (1-dic-2026)
+
+Tras autorizarse la descarga de verificación en `produccion`, el primer intento de
+autenticación/descarga no llegó al Registry. Docker informó un fallo de resolución DNS:
+
+```text
+Get "https://git.infra.encit.unam.mx/v2/":
+dial tcp: lookup git.infra.encit.unam.mx on 132.248.10.2:53: no such host
+```
+
+El error ocurrió antes de autenticar al usuario y antes de descargar capas. Por tanto, no
+demuestra un problema de credenciales ni la inexistencia del paquete. La imagen no se
+descargó y no se inició ni recreó ningún contenedor OJS.
+
+**Siguiente diagnóstico:** comprobar en PROD la configuración DNS efectiva, la resolución
+del FQDN con el resolver configurado y la consulta al DNS de TEST
+(`10.129.100.1`), además de la ruta IP hacia ese resolver. No se han cambiado DNS,
+rutas ni reglas de firewall. La descarga autenticada desde PROD queda pendiente.
