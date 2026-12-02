@@ -59,12 +59,29 @@ El directorio de respaldos `/data/encit/backups/revista/prod` no se modificó; s
 `deploy:deploy`, modo `0700`. No se crearon archivos de configuración ni secretos, no se
 descargaron imágenes y no se iniciaron contenedores OJS/MariaDB.
 
-**Nota sobre MariaDB:** el directorio se creó con UID/GID numéricos `999:999`, según la
-autorización operativa. El host resolvió el nombre del UID como `UNKNOWN` y el GID como
-`systemd-journal`; esto no cambia los identificadores numéricos almacenados en el sistema de
-archivos. Antes del primer arranque debe verificarse que la imagen MariaDB exacta y fijada para
-PROD utilice efectivamente esa identidad, tal como establece el procedimiento anterior. No
-declarar validada la compatibilidad de propiedad con la imagen hasta realizar esa comprobación.
+**Nota sobre MariaDB:** la imagen exacta `mariadb:11.8.9` se inspeccionó en TEST el
+1-dic-2026 y confirmó `mysql` con UID/GID `999:999`, compatible con la propiedad numérica
+del directorio de datos preparado en PROD. Esta comprobación no sustituye la fijación de una
+versión/digest exactos en el Compose de producción; no debe dejarse `mariadb:11.8` flotante.
 
 **Estado:** directorios creados y modos/UID/GID comprobados. La preparación no equivale al
 despliegue de OJS: no hay imágenes OJS/MariaDB descargadas ni servicios iniciados en PROD.
+
+## Publicación de imagen OJS en Gitea Registry (1-dic-2026)
+
+Se publicó desde TEST la imagen ya validada, sin reconstruirla, con la referencia acordada:
+
+```text
+git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6
+```
+
+El `docker push` terminó correctamente. El Registry reportó el digest
+`sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`,
+que coincide con el ID de imagen que ejecutaba el contenedor TEST
+`encit-revista-test-web-1`. La inspección local confirmó la referencia publicada en
+`RepoDigests` y conservó la etiqueta local `encit/revista:ojs-3.5.0-6-test`.
+
+La publicación acredita que el artefacto fue aceptado por el Registry; todavía no se ha
+verificado una descarga autenticada desde PROD. No se descargó la imagen en PROD ni se
+iniciaron servicios allí. La autenticación de Docker se realizó con un directorio temporal
+bajo `/run`, eliminado al terminar el bloque de comandos.
