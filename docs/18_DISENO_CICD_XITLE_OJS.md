@@ -1208,3 +1208,56 @@ El siguiente trabajo es continuar el preflight de sólo lectura del host PROD `1
 
 Queda por inspeccionar la estructura real de directorios y la preparación de Certbot/Let's Encrypt, Nginx, Docker y redes/puertos; también confirmar desde fuera del host la accesibilidad TCP pública de los puertos 80 y 443. No instalar Certbot, solicitar/emitir certificados, modificar firewall/DNS/Nginx ni levantar OJS como parte de este preflight. Cualquier cambio posterior requiere autorización específica.
 
+## 37. Revisión y corrección del contrato de despliegue PROD en infraestructura (2-dic-2026)
+
+Se revisaron los cambios locales, todavía no confirmados, del repositorio operativo Gitea `encit/encit-infrastructure`, rama `main`, en los siguientes archivos autorizados:
+
+- `repos/revista/deploy/production/docker-compose.yml`
+- `repos/revista/deploy/production/.env.example`
+- `repos/revista/ci/Jenkinsfile`
+
+La referencia local y `origin/main` estaban sincronizadas en el commit `38537b1fe16d2416c596c72e16f16ef9b81d4992`. El árbol de trabajo mostraba modificaciones en esos tres archivos. No se encontraron errores con `git diff --check`.
+
+### Contrato Compose PROD
+
+Se corrigió la plantilla Compose para:
+
+- Fijar MariaDB `11.8.9` por digest OCI: `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+- Recibir la imagen OJS mediante la variable obligatoria `OJS_IMAGE`, sin construir una referencia mutable desde un tag.
+- Exigir las variables de las rutas de configuración, archivos privados, publicación y caché al resolver los montajes.
+- Montar `config.inc.php` en solo lectura.
+- Montar los archivos privados de OJS en `/var/ojs-files`, coherente con la ruta interna de la imagen.
+- Mantener `web` conectado a `ojs_internal` y a la red externa `encit_prod_edge`, con alias `revista-prod-web` para el proxy.
+- Mantener `worker` y `scheduler` exclusivamente en `ojs_internal`; no se exponen directamente a la red perimetral.
+
+### Referencias y persistencia de PROD
+
+El ejemplo de entorno utiliza:
+
+- URL pública `https://xitle.encit.unam.mx`.
+- Imagen OJS por digest: `git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`, correspondiente al artefacto construido desde `encit/revista:main` en el commit `21ae67c0dbfaf318b012d88f3df514cc1769188c` y publicado previamente en el Registry.
+- MariaDB en `/srv/encit/data/revista/prod/mariadb`.
+- Configuración y caché en `/srv/encit/data/revista/prod/config` y `/srv/encit/data/revista/prod/cache`.
+- Archivos privados y publicación en HDD: `/data/encit/data/revista/prod/files` y `/data/encit/data/revista/prod/public`.
+
+Los valores de contraseñas y credenciales del ejemplo siguen siendo marcadores; no se documentan ni se crean secretos reales.
+
+### Estado del Jenkinsfile
+
+La versión revisada del Jenkinsfile limita el pipeline a la rama `main`, obtiene por separado el repositorio de aplicación `encit/revista`, valida la presencia del Dockerfile y del INI PHP de OJS 3.5.0-6, construye y ejecuta smoke tests de imagen, y publica una etiqueta asociada al commit para recuperar y registrar el digest del repositorio.
+
+El pipeline revisado no contiene actualmente etapas de despliegue TEST/PROD, aprobación productiva, conexión SSH ni respaldo remoto. Por tanto, se considera un flujo de build/publicación, no un pipeline completo de promoción. La automatización de despliegue queda pendiente de diseño y autorización; no se añadió ni ejecutó en esta etapa.
+
+### Alcance, validación y límites
+
+- Los cambios de Compose y del ejemplo de entorno fueron aplicados localmente y el administrador confirmó que `git diff --check` no reportó errores.
+- Se revisaron las referencias de imagen mostradas por los archivos: OJS por digest nuevo y MariaDB por versión y digest.
+- No se ejecutó `docker compose config`, no se descargaron imágenes y no se iniciaron servicios.
+- No se ejecutó Jenkins ni se probaron sus credenciales o agentes.
+- No se hizo commit ni push en Gitea; los tres archivos permanecen como modificaciones locales pendientes de revisión.
+- No se desplegó ni modificó PROD y no se ejecutaron migraciones.
+- La plantilla `.env.example` no equivale a un `.env` real y no contiene credenciales de producción.
+
+Esta sección actualiza la secuencia de trabajo descrita al final de la sección 36: el paso inmediato realizado fue la revisión/corrección documental del contrato PROD en el repositorio de infraestructura, no un despliegue ni una nueva inspección operativa del host.
+
+La documentación del PR de GitHub registra los hallazgos y cambios reportados; no sincroniza automáticamente Gitea ni aplica cambios en los servidores.
