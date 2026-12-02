@@ -929,3 +929,39 @@ El Jenkinsfile revisado aún declara `agent any` y comprueba `docker`/ `docker i
 - La documentación de este PR no sincroniza los archivos operativos de Gitea ni modifica el checkout local.
 
 **Criterio para cerrar la correspondencia:** el digest candidato sólo se acepta cuando el registro de build demuestra el mismo SHA de aplicación que quedó integrado en `main`, y el digest de ese build es el que se descarga y valida en TEST. La promoción PROD debe reutilizar exactamente ese digest.
+
+
+## 29. Confirmación del estado remoto de las ramas de aplicación (2-dic-2026)
+
+El administrador ejecutó `git fetch origin main feature/ojs-3.5-dockerfile` en el checkout de `encit/revista`. Git informó que ambas referencias se obtuvieron correctamente desde el remoto institucional.
+
+### HEAD remotos observados
+
+| Rama | HEAD | Fecha | Asunto |
+|---|---|---|---|
+| `main` | `9d1f0ceefd44e2d04d3cc1a529ca616038ab1277` | 2026-11-26 15:13:49 -0600 | `docs: inicializar repositorio de Revista Xitle` |
+| `feature/ojs-3.5-dockerfile` | `5ecf8c12f2272ebb632bce9e023fedba99ccc55f` | 2026-12-01 11:16:25 -0600 | `Add proxy HTTPS and PHP upload limits` |
+
+### Contrato de archivos y relación entre ramas
+
+La consulta `git ls-tree -r --name-only` mostró:
+
+- En `origin/main` no aparecen `Dockerfile` ni `docker/php/encit-ojs.ini`.
+- En `origin/feature/ojs-3.5-dockerfile` aparecen ambos archivos.
+- `git merge-base --is-ancestor origin/feature/ojs-3.5-dockerfile origin/main` devolvió falso; la salida reportada fue: La feature todavía no está contenida en main.
+
+### Decisión confirmada
+
+La evidencia actual confirma que la implementación Docker de OJS 3.5.0-6 y sus ajustes de HTTPS/proxy y límites PHP siguen en la rama feature, no en `main`. Por tanto:
+
+1. No ejecutar ni habilitar la publicación desde el estado actual de `main`; el control de contrato del pipeline debe fallar cerrado.
+2. Integrar la implementación desde `feature/ojs-3.5-dockerfile` mediante el flujo de revisión/aprobación de Gitea.
+3. Después de la integración, volver a obtener el HEAD remoto de `main` y comprobar que contiene los archivos y cambios esperados.
+4. Construir desde ese HEAD de `main`, registrar el SHA de aplicación y obtener un digest OCI nuevo.
+5. Validar ese digest en TEST y promover exactamente el mismo digest a PROD tras aprobación explícita.
+
+El digest `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`, construido desde `c8ffebc`, se mantiene como artefacto histórico previamente verificado; no se considera la imagen de la versión actual `5ecf8c1` ni el candidato para representar los cambios que aún no se integran.
+
+### Alcance
+
+Esta comprobación actualizó referencias remotas y leyó el árbol de ambas ramas. No modificó archivos ni ramas de Gitea, no integró commits, no ejecutó Jenkins, no construyó ni publicó imágenes y no desplegó OJS/MariaDB. La documentación del PR de GitHub registra la evidencia; no sincroniza automáticamente los repositorios operativos.
