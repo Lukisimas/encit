@@ -777,3 +777,38 @@ Esta revisión es estática: no demuestra que el Jenkinsfile compile con la vers
 - No se construyó, publicó ni desplegó una imagen.
 
 **Conclusión:** el Jenkinsfile tiene una estructura Declarative reconocible y el flujo principal es coherente con construir desde `main`, pero aún no está listo para declararse validado/operativo. Antes de habilitarlo deben resolverse las dependencias de job/agente/credenciales y endurecer la gestión del login y la selección/persistencia del digest. Cualquier modificación adicional del Jenkinsfile operativo requiere revisar de nuevo su estado y SHA antes de editarlo.
+
+
+## 25. Endurecimiento del Jenkinsfile: agente Docker y digest OCI (2-dic-2026)
+
+Se modificó el Jenkinsfile únicamente en el checkout local de Gitea `encit/encit-infrastructure`, después de comprobar que el checkout estaba en `main`, que HEAD local coincidía con `origin/main` en `38537b1fe16d2416c596c72e16f16ef9b81d4992` y que el SHA anterior del archivo era `648fd8465c725ff5ef8cb199999c331934c03176a6ee56daf3b4c64f740e894e`.
+
+### Cambios observados en el archivo resultante
+
+- Se añadió la etapa `Verify Docker-capable agent`, que comprueba la existencia de Docker CLI y la respuesta de `docker info` antes del checkout/build.
+- Se renombró la etapa de publicación para describir que publica un tag basado en commit y registra el digest, sin afirmar que el tag sea inmutable.
+- La autenticación del Registry usa un directorio `DOCKER_CONFIG` temporal con permisos restringidos y limpieza mediante `trap` al terminar el shell.
+- La salida de inspección se recorre para seleccionar el RepoDigest que comienza exactamente con el nombre de imagen configurado, en vez de usar ciegamente `RepoDigests[0]`.
+- Se valida que el digest tenga el repositorio esperado `git.infra.encit.unam.mx/encit/revista` y formato SHA-256.
+- Se conserva el guard `BRANCH_NAME == 'main'`, el checkout explícito de `encit/revista:main`, las pruebas de humo y la ausencia de etapas de despliegue.
+
+### Resultado reportado de la inspección posterior
+
+- SHA-256 del Jenkinsfile: `9dbad8c470e44f0246e3d307ec5cf59848009894195078c32cb2028e95bcdd4f`.
+- El listado de etapas y controles mostró la nueva etapa de preflight, el `DOCKER_CONFIG` temporal, la selección de `RepoDigests` y la ruta corregida `/var/ojs-files`.
+- El diff mostrado termina con los bloques de cierre de `stages` y `pipeline`.
+- `git diff --check` no reportó errores.
+- El checkout sigue mostrando exactamente tres archivos modificados: Jenkinsfile, Compose de producción y `.env.example` de producción.
+
+### Limitaciones y decisión
+
+No hay `groovy` ni `java` instalados en el host y no hay imagen Groovy local. La validación del listado se interrumpió por un patrón de `grep` mal escapado (`Unmatched ( or \\(`); posteriormente el usuario compartió el diff y la inspección del Jenkinsfile, no un resultado de compilación. Por tanto:
+
+- Se considera revisada la estructura y coherencia estática del archivo, no validada por parser.
+- No se ejecutó Jenkins ni se hicieron nuevas pruebas contra su consola/API.
+- No se instaló software ni se descargaron imágenes de herramientas.
+- No se ejecutó Docker build, Docker run, login, push ni pull como parte de esta revisión.
+- No se creó ni configuró job, agente o credenciales.
+- No se hizo commit ni push al repositorio operativo Gitea; los tres archivos continúan modificados sólo en el checkout local.
+
+El preflight `docker info` detectará un agente sin daemon accesible cuando se ejecute el pipeline, pero no sustituye la configuración de una etiqueta de agente dedicada. La configuración Multibranch y las credenciales siguen pendientes de verificación.
