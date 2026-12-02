@@ -31,8 +31,11 @@ Verificar los logs y el estado healthy de MariaDB antes de iniciar OJS.
 - DEV/TEST: `sandbox=On`, Mailpit.
 - PROD: `sandbox=Off`, SMTP institucional.
 - Revisar logs del `worker` y `scheduler`.
-- `worker` y `scheduler` ejecutan como UID/GID 33:33 (`www-data`) y sólo se conectan a
-  `ojs_internal`; el servicio `web` es el único que se conecta a `encit_prod_edge`.
+- `worker` y `scheduler` ejecutan como UID/GID 33:33 (`www-data`). **La topología de red
+  debe leerse del Compose vigente**: la revisión del Compose versionado de infraestructura
+  del 2-dic-2026 encontró los tres servicios (`web`, `worker` y `scheduler`) conectados a
+  `ojs_internal` y `encit_prod_edge`. Por tanto, no está aplicado el aislamiento de red
+  previsto para `worker` y `scheduler`; no asumir que sólo `web` tiene acceso a la red edge.
 
 ## Preparación de persistencia en producción (1-dic-2026)
 
@@ -654,3 +657,85 @@ TLS del sistema y de Docker, la autenticación al Registry y la descarga íntegr
 la imagen OJS 3.5.0-6 esperada. No se inició ni recreó ningún contenedor OJS/MariaDB,
 no se levantaron servicios ni se desplegó la aplicación. La imagen descargada no
 equivale a una instalación o puesta en producción.
+
+
+## Referencia operativa del Compose y validaciones ya completadas (2-dic-2026)
+
+### Fuente de verdad del despliegue
+
+El Compose utilizado por el flujo de infraestructura no está en la raíz del checkout
+ni en el repositorio de aplicación OJS. Está versionado en el repositorio Gitea
+`encit/encit-infrastructure`, dentro del checkout de infraestructura, en:
+
+- `repos/revista/deploy/production/docker-compose.yml`
+- `repos/revista/deploy/production/.env.example`
+
+La identidad del checkout inspeccionado el 2-dic-2026 fue
+`/srv/encit/data/jenkins/home/workspace/prueba-gitea`, remoto
+`http://gitea:3000/encit/encit-infrastructure.git`, rama `main`,
+HEAD `a75ab4ed642f7c890098356790ad822661c37ec5`. El SHA-256 observado
+del Compose de producción fue
+`099b61bb57c18e5bf5abe516f64416bcbe314100341252822862b937bb36cfab`.
+
+Para futuras revisiones, usar esas rutas versionadas como referencia. No buscar
+`deploy/production/docker-compose.yml` desde la raíz del checkout de infraestructura,
+ni confundir este repositorio con `encit/revista`, que contiene la implementación
+de la imagen OJS. No pedir nuevamente al administrador que identifique la ubicación
+del Compose mientras no cambie la estructura del repositorio.
+
+### Hallazgos del Compose que sí requieren corrección
+
+La revisión del Compose y de la plantilla de producción encontró tres discrepancias
+con el estado de PROD documentado:
+
+1. MariaDB usa la etiqueta flotante `mariadb:11.8`; debe fijarse a una versión
+   aprobada y, para despliegue reproducible, a su digest.
+2. La imagen web/worker/scheduler se construye como
+   `${REGISTRY}/encit/ojs:${IMAGE_TAG}`, pero el artefacto publicado y descargado
+   en PROD es
+   `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`.
+   La plantilla aún contiene `IMAGE_TAG=3.5.0-5-REPLACE_WITH_TESTED_TAG`.
+   La referencia Compose/plantilla no selecciona el artefacto OJS validado.
+3. Los tres servicios (`web`, `worker` y `scheduler`) están conectados a
+   `encit_prod_edge`, además de `ojs_internal`. Esto contradice el aislamiento
+   previsto: únicamente `web` debe conectarse a la red edge; `worker` y
+   `scheduler` deben permanecer en `ojs_internal`.
+
+Estos son hallazgos de revisión estática del Compose; no se modificó el Compose,
+la plantilla ni el checkout de Gitea. No se ejecutó `docker compose up` ni se
+iniciaron servicios.
+
+### Validaciones que ya no deben repetirse
+
+A fecha 2-dic-2026, para la imagen exacta
+`git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6` ya quedaron validados en PROD:
+
+- Resolución DNS del sistema para el Registry interno y un nombre público mediante
+  el DNS privado de OPNsense en VLAN 51 (`10.129.101.1`).
+- HTTPS a Gitea con validación TLS correcta usando la CA interna.
+- Confianza TLS del daemon Docker para `git.infra.encit.unam.mx`.
+- Autenticación al Registry, descarga y coincidencia del ID/RepoDigest con
+  `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+
+No repetir pruebas DNS, `curl` TLS, instalación/verificación de CA, `docker login`
+ni `docker pull` para el mismo host, Registry y digest, salvo que cambie alguno
+de esos componentes o aparezca un error nuevo. La imagen ya está descargada en PROD.
+
+### Siguiente preflight acotado
+
+Antes de cualquier despliegue, resolver únicamente las tres discrepancias de Compose
+anteriores y después realizar una validación estática única con el archivo
+`.env` real de producción, sin imprimir sus valores:
+
+- Confirmar que las referencias de imagen coinciden con el artefacto aprobado y que
+  MariaDB queda fijada a versión/digest.
+- Confirmar que sólo `web` se conecta a `encit_prod_edge`.
+- Ejecutar `docker compose config --quiet` (con el `.env` real) para validar
+  interpolación y estructura, sin mostrar la configuración expandida ni secretos.
+- Verificar por inspección que la imagen OJS requerida ya está local y que los
+  directorios persistentes documentados existen. No recrear directorios ni repetir
+  comprobaciones de permisos si no hay cambios en rutas/UID/GID.
+
+Estas comprobaciones no autorizan el despliegue. No generar configuración OJS,
+no crear/modificar secretos, no ejecutar `docker compose up` y no iniciar
+contenedores hasta recibir autorización específica.
