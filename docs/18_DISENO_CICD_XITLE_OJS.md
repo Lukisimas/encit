@@ -990,3 +990,34 @@ El administrador confirmó que el push a Gitea terminó correctamente y actualiz
 El remoto confirmó la recepción del push y enlazó al PR existente. Esta evidencia no demuestra que el PR haya sido fusionado. No se ha confirmado integración en `main`, no se ha ejecutado Jenkins, no se ha construido ni publicado una imagen nueva y no se ha desplegado OJS/MariaDB en TEST o PROD.
 
 La documentación de este PR de GitHub registra el avance; no sincroniza ni modifica los repositorios operativos Gitea.
+
+## 31. Integración de OJS en main y retiro de la rama feature (2-dic-2026)
+
+El administrador confirmó que el PR #1 de Gitea del repositorio privado `encit/revista` fue fusionado y cerrado correctamente.
+
+### Evidencia de integración
+
+- Rama destino: `main`.
+- Merge commit observado en `origin/main`: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- La comprobación ejecutada en el checkout local confirmó que el commit `1caef74`, que contenía las correcciones documentales revisadas en la rama feature, está integrado en `main`.
+- El PR de Gitea quedó fusionado y cerrado; la interfaz informó que la rama fuente podía eliminarse.
+
+### Retiro de la rama remota
+
+Tras autorización expresa, el administrador ejecutó `git push origin --delete feature/ojs-3.5-dockerfile`. La consulta posterior de referencias remotas confirmó:
+
+- `OK: rama remota eliminada`.
+- El HEAD remoto de `main` permaneció en el merge commit indicado arriba.
+- El checkout local continúa en `feature/ojs-3.5-dockerfile`; no se eliminó la rama local.
+- Permanecen sin seguimiento los respaldos `Dockerfile.bak-https-proxy-20261130-175740`, `Dockerfile.bak-php-limits-20261130-184809` y el directorio `deploy/`. No se modificaron ni eliminaron.
+
+### Alcance y siguiente etapa
+
+La integración de código en Gitea y la eliminación de la rama remota quedaron confirmadas por la salida compartida por el administrador. Esto no equivale a construir ni publicar una nueva imagen.
+
+- No se ejecutó Jenkins ni se configuraron job, agente o credenciales.
+- No se construyó ni publicó una imagen nueva.
+- El digest histórico `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071` no debe atribuirse al HEAD integrado ni considerarse candidato que incorpore los cambios de HTTPS/proxy y límites PHP.
+- No se iniciaron contenedores OJS/MariaDB ni se desplegó o modificó PROD.
+
+El siguiente paso técnico es preparar y construir, con autorización específica, una imagen desde el HEAD integrado de `main`, registrar la correspondencia commit–digest y validar el artefacto en TEST antes de considerar cualquier promoción.
