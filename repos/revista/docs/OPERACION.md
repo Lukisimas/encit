@@ -374,3 +374,40 @@ inspeccionado.
 `dpkg -S`) y leer ambos scripts, junto con sus metadatos. No modificar ni ejecutar
 los hooks manualmente hasta entender su función. No se han cambiado archivos,
 paquetes, servicios ni configuración de red en PROD.
+
+
+### Resultado de inspección de hooks ifupdown en PROD (2-dic-2026)
+
+La inspección confirmó que ambos scripts pertenecen al paquete Debian `ifupdown`:
+
+- `/etc/network/if-up.d/resolved` (4665 bytes, ejecutable, `root:root`).
+- `/etc/network/if-down.d/resolved` (759 bytes, ejecutable, `root:root`).
+
+El contenido del hook `if-up` indica que sólo entrega los datos DNS de ifupdown a
+`systemd-resolved` cuando `systemctl is-enabled systemd-resolved` tiene éxito.
+Lee las variables `IF_DNS_NAMESERVERS`, `IF_DNS_NAMESERVER`,
+`IF_DNS_DOMAIN` e `IF_DNS_SEARCH`, crea estado bajo
+`/run/network` y `/run/systemd/resolve/netif`, y usa `resolvectl`
+si el servicio está activo. El hook `if-down` elimina ese estado y revierte
+la configuración de la interfaz en `systemd-resolved`.
+
+Por tanto, estos hooks no administran directamente el archivo
+`/etc/resolv.conf`. Su función está condicionada a que
+`systemd-resolved` esté habilitado. Como las comprobaciones anteriores no
+encontraron instalado ni activo ese servicio, no hay evidencia de que los hooks
+estén aplicando actualmente la directiva `dns-nameservers` de
+`/etc/network/interfaces`.
+
+**Conclusión:** se identificó el propósito de los hooks, pero no el proceso que
+originó el contenido actual de `/etc/resolv.conf`. El archivo continúa siendo
+regular, con cabecera heredada de dhcpcd y resolvers institucionales; su origen
+operativo sigue sin determinarse. No modificar el archivo ni habilitar/instalar
+un gestor DNS hasta elegir y validar el mecanismo persistente apropiado para PROD,
+manteniendo como DNS para nombres internos la dirección OPNsense de VLAN 51
+(`10.129.101.1`).
+
+**Siguiente comprobación:** revisar el estado habilitado/activo de
+`systemd-resolved`, la propiedad del archivo `/etc/resolv.conf` según
+`dpkg -S`, los atributos del archivo y las referencias restantes a
+`dhcpcd` en la configuración del sistema. No ejecutar manualmente los hooks.
+No se modificaron archivos, paquetes, servicios ni configuración de red en PROD.
