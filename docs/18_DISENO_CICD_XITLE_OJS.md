@@ -606,3 +606,40 @@ La rama `main` del repositorio de aplicación `encit/revista` se había verifica
 Antes de habilitar el job se debe validar el Jenkinsfile con Jenkins, comprobar que el job expone `BRANCH_NAME`, verificar tipo/alcance de las credenciales `gitea-jenkins-token` y `gitea-registry`, y confirmar permisos mínimos de checkout y publicación. El placeholder `REPLACE_WITH_TESTED_TAG` de PROD no es una referencia descargable validada y debe sustituirse por una referencia real, preferentemente por digest OCI.
 
 Esta sección registra una preparación local y sus verificaciones; **no representa publicación en Gitea ni despliegue**. La documentación se mantiene en este PR de GitHub, que no sincroniza automáticamente los archivos operativos de Gitea.
+
+
+## 20. Inspección de Jenkins y bloqueo de validación autenticada (2-dic-2026)
+
+Se inspeccionó el servicio Jenkins existente en el host TEST sin modificar su configuración ni ejecutar pipelines.
+
+### Estado del servicio y plugins
+
+- Contenedor: `encit-control-platform-jenkins-1`.
+- Imagen reportada: `encit-control-platform-jenkins`.
+- Estado: `Up 6 days`.
+- Proyecto Compose: `encit-control-platform`; servicio: `jenkins`.
+- Endpoint local `http://127.0.0.1:8080/login`: HTTP 200.
+- Plugins presentes y versiones observadas:
+  - `pipeline-model-definition`: `2.2293.v6e7193cec599`.
+  - `git`: `5.11.0`.
+  - `credentials-binding`: `728.v902a_273b_8947`.
+  - `workflow-multibranch`: `842.v3a_b_59b_57b_e6e`.
+
+La presencia de estos plugins cubre los componentes requeridos por el diseño del Jenkinsfile Declarative, checkout Git, binding de credenciales y soporte Multibranch. Esta inspección no demuestra que exista un job OJS configurado ni que sus credenciales estén creadas, tengan el tipo esperado o dispongan de permisos suficientes.
+
+### Intento de validación del Jenkinsfile
+
+Se copió temporalmente el Jenkinsfile preparado a `/tmp/encit-Jenkinsfile` dentro del contenedor Jenkins. Al solicitar el crumb CSRF, Jenkins respondió HTTP 403 y redirigió a login. La respuesta identificó al solicitante como `anonymous`, sin permiso `hudson.model.Hudson.Read` (implicado por `GenericRead`).
+
+Por seguridad, al no obtenerse un crumb autenticado, **no se envió el POST al endpoint de validación**. No se intentó eludir CSRF. El archivo temporal se limpió al terminar.
+
+### Estado de validación y acciones pendientes
+
+- Jenkins está activo y el endpoint local de login responde.
+- Los cuatro plugins requeridos están presentes con las versiones indicadas.
+- La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente por falta de autenticación**.
+- Se requiere una identidad autorizada con permiso de lectura y uso del endpoint de validación; después se obtendrá el crumb CSRF de esa misma sesión y se enviará el Jenkinsfile mediante el flujo autenticado normal.
+- No se creó ni modificó ningún usuario, permiso, credencial o job.
+- No se ejecutó el pipeline, no se hizo build/push y no se desplegaron servicios.
+
+El checkout operativo Gitea permanece en la rama `main`, HEAD `38537b1fe16d2416c596c72e16f16ef9b81d4992`, con los tres archivos de la sección 19 modificados localmente y sin commit. Sus SHA-256 resultantes permanecen: Jenkinsfile `5d1c2f284e670c8c87c380ce9c0dc3d767738469918c68c6c49431e626f6df59`; Compose PROD `46a31a9f6fbda8e58867918b898f870b2a0670b81ef11ed0b2a73ea16a5ceee9`; `.env.example` PROD `37163b3814cf4bafb3864039ae0e1a7e6385698c9b533fd9b96dbe568c5eb04e`.
