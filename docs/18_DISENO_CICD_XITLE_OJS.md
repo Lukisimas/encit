@@ -1142,6 +1142,18 @@ git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf017
 - El ContainerID de `encit-revista-test-db-1` antes y después de la operación fue el mismo. MariaDB no se recreó y permaneció `healthy`.
 - La salida de Compose mostró únicamente `db` y `web`; no se incluyó ningún otro servicio en la actualización.
 
+### Validación HTTP posterior a la actualización
+
+El administrador consultó `https://xitle.test.encit.unam.mx/` desde el host TEST y compartió los siguientes resultados:
+
+- Código HTTP: `200`.
+- Tiempo de conexión reportado por curl: `0.000885 s`.
+- Tiempo total reportado por curl: `0.403749 s`.
+- Los logs del contenedor muestran Apache `2.4.71` con PHP `8.3.37` iniciado normalmente.
+- La solicitud `GET /` aparece en el access log con estado `200`.
+
+Esta comprobación confirma que el endpoint HTTPS TEST responde y que Apache atendió la solicitud raíz después de actualizar la imagen. No demuestra por sí sola que el flujo de instalación, autenticación, base de datos, envío de correo, carga de archivos o funciones editoriales de OJS estén operativos.
+
 ### Alcance y límites
 
 La actualización del contenedor de aplicación quedó confirmada por la salida compartida por el administrador. Se conservaron MariaDB y los montajes persistentes; no se ejecutaron migraciones ni se modificó PROD. Esta evidencia todavía no demuestra por sí sola la disponibilidad HTTP de extremo a extremo ni la instalación funcional de OJS; esas comprobaciones deben registrarse separadamente si se realizan.
