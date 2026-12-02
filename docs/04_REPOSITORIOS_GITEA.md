@@ -194,3 +194,25 @@ el flujo build-once/promote-many por digest OCI documentado en
 
 La imagen en PROD está descargada y verificada, pero **no está ejecutándose**:
 no se han iniciado los contenedores OJS/MariaDB ni desplegado la aplicación.
+
+
+### Fuente exacta del build validado y Dockerfile del repositorio maestro
+
+La construcción que produjo el artefacto publicado se realizó desde el checkout
+del repositorio de aplicación Gitea `encit/revista`, rama
+`feature/ojs-3.5-dockerfile`, commit `c8ffebc`. La evidencia operativa
+describe la transmisión al build de los archivos `Dockerfile` y
+`docker/php/encit-ojs.ini` de ese checkout. Por separado, el repositorio
+maestro `encit/encit-infrastructure` contiene
+`repos/revista/image/Dockerfile` (SHA-256
+`408593441b6c5a35ebb488b08b660dec1eee6eba760736e467c4e74598be2d67`).
+
+Son rutas/repositorios distintos. No hay evidencia suficiente para afirmar que
+ambos Dockerfiles sean idénticos ni que el Dockerfile del repositorio maestro
+haya producido la imagen publicada. Por tanto, el Jenkinsfile no debe
+"corregirse" simplemente cambiando `-f image/Dockerfile` por
+`-f repos/revista/image/Dockerfile` y construir con el contexto del repositorio
+maestro. El diseño correcto debe hacer checkout explícito del repositorio de
+aplicación, registrar su rama y SHA, y construir desde ese árbol; la política
+de rama/tag de aplicación debe definirse para evitar builds de una rama de
+feature como release productivo.
