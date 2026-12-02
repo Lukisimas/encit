@@ -965,3 +965,28 @@ El digest `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c50500
 ### Alcance
 
 Esta comprobación actualizó referencias remotas y leyó el árbol de ambas ramas. No modificó archivos ni ramas de Gitea, no integró commits, no ejecutó Jenkins, no construyó ni publicó imágenes y no desplegó OJS/MariaDB. La documentación del PR de GitHub registra la evidencia; no sincroniza automáticamente los repositorios operativos.
+
+
+## 30. Actualización del PR de integración de OJS en Gitea (2-dic-2026)
+
+El administrador confirmó que el push a Gitea terminó correctamente y actualizó la rama
+`feature/ojs-3.5-dockerfile` del repositorio privado `encit/revista`:
+
+- Rama: `feature/ojs-3.5-dockerfile`.
+- HEAD anterior reportado: `5ecf8c1`.
+- Nuevo HEAD reportado por el remoto: `1caef74`.
+- Resultado de push: `feature/ojs-3.5-dockerfile -> feature/ojs-3.5-dockerfile`.
+- PR de Gitea actualizado: [encit/revista PR #1](https://git.infra.encit.unam.mx/encit/revista/pulls/1).
+
+### Correcciones incorporadas
+
+- En `docs/01-ARQUITECTURA-TEST.md`, se corrigió la numeración del encabezado de endurecimiento de imagen de sección 6 a sección 7.
+- En `docs/02-IMAGEN-OJS.md`, la sección 9 ahora identifica como histórica la validación de la imagen con digest `sha256:fc6c786114056dc70319c2a04f4a26389ab80f9b85613cbba1074b6a792146c5`.
+- Se aclaró que ese digest fue construido antes del commit `5ecf8c1`, no incorpora los cambios posteriores de HTTPS detrás del proxy y límites PHP, y no debe promoverse como artefacto de la versión integrada.
+- Se estableció que, después de integrar en `main`, deberá construirse y validarse una nueva imagen desde el HEAD integrado para identificar el artefacto candidato.
+
+### Alcance y estado
+
+El remoto confirmó la recepción del push y enlazó al PR existente. Esta evidencia no demuestra que el PR haya sido fusionado. No se ha confirmado integración en `main`, no se ha ejecutado Jenkins, no se ha construido ni publicado una imagen nueva y no se ha desplegado OJS/MariaDB en TEST o PROD.
+
+La documentación de este PR de GitHub registra el avance; no sincroniza ni modifica los repositorios operativos Gitea.
