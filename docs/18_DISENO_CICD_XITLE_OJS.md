@@ -641,7 +641,8 @@ El archivo `/tmp/encit-Jenkinsfile` fue comprobado con `test -s` y se confirmó 
 
 - Jenkins está activo; `/api/json` y `/crumbIssuer/api/json` responden HTTP 200 cuando se ejecutan como solicitudes independientes con autenticación interactiva de `administrador`.
 - Los cuatro plugins requeridos están presentes con las versiones indicadas.
-- La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente**: las solicitudes al endpoint de validación no han completado la autenticación y no hay resultado del parser.
+- En un intento posterior, el bloque combinado volvió a detenerse durante la obtención de `/crumbIssuer/api/json` con HTTP 401; no llegó al endpoint `/pipeline-model-converter/validate`. La salida de terminal mostró además texto de comandos pegado/intercalado, por lo que la integridad de la entrada interactiva debe comprobarse antes de atribuir el fallo exclusivamente a Jenkins.
+- La validación sintáctica/Declarative del Jenkinsfile por el motor Jenkins sigue **pendiente**: no hay respuesta del parser ni una petición POST autenticada completada.
 - El archivo temporal del Jenkinsfile está presente en `/tmp/encit-Jenkinsfile`.
 - El siguiente diagnóstico debe resolver la reutilización de autenticación/API token en la petición POST y conservar el flujo CSRF normal; no se debe desactivar CSRF ni eludir la autenticación.
 - No se creó ni modificó ningún usuario, permiso, credencial o job.
