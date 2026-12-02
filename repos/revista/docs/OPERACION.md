@@ -348,3 +348,29 @@ reemplazar `/etc/resolv.conf` ni reiniciar la red hasta identificar el mecanismo
 adecuado y planear una validación que preserve el acceso remoto.
 
 No se modificaron archivos, paquetes, servicios ni configuración de red en PROD.
+
+
+### Inspección inicial de hooks ifupdown en PROD (2-dic-2026)
+
+La inspección de solo lectura de `/etc/network` mostró los directorios
+`if-down.d`, `if-post-down.d`, `if-pre-up.d`, `if-up.d` e
+`interfaces.d). En los directorios de hooks se encontraron dos scripts ejecutables:
+
+- `/etc/network/if-up.d/resolved` (4655 bytes).
+- `/etc/network/if-down.d/resolved` (759 bytes).
+
+La búsqueda de texto en `/etc/network`, `/etc/dhcp` y `/etc/systemd`
+no encontró referencias adicionales a `resolv.conf`, `dns-nameservers`,
+`resolvconf` o `dhcpcd`, aparte de la directiva `dns-nameservers` en
+`/etc/network/interfaces`. El comando `ifquery ens15f0` no está disponible
+(`command not found`).
+
+La presencia de scripts llamados `resolved` no demuestra por sí sola que
+`systemd-resolved` esté instalado o activo, ni permite determinar qué paquete
+instaló los scripts. Sus propietarios de paquete y contenido aún no se han
+inspeccionado.
+
+**Pendiente:** identificar los paquetes propietarios (por ejemplo, mediante
+`dpkg -S`) y leer ambos scripts, junto con sus metadatos. No modificar ni ejecutar
+los hooks manualmente hasta entender su función. No se han cambiado archivos,
+paquetes, servicios ni configuración de red en PROD.
