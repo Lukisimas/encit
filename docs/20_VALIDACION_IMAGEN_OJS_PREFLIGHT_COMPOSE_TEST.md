@@ -1884,3 +1884,38 @@ criptográfica del artefacto publicado está comprobada por el digest anterior.
   validado en TEST.
 - La imagen está descargada en PROD, pero no se han iniciado contenedores
   OJS/MariaDB ni se ha desplegado la aplicación.
+
+
+## 47. Fuente exacta de la construcción: repositorio de aplicación (2-dic-2026)
+
+Se precisa la procedencia del artefacto para evitar que el Jenkinsfile reproduzca
+una construcción distinta:
+
+- Repositorio fuente del build validado: Gitea `encit/revista`.
+- Rama observada: `feature/ojs-3.5-dockerfile`.
+- Commit de aplicación registrado: `c8ffebc`
+  (`Build hardened OJS 3.5.0-6 Docker image`).
+- Archivos transmitidos al contexto de build según el registro operativo:
+  `Dockerfile` y `docker/php/encit-ojs.ini`.
+- Artefacto resultante publicado y descargado:
+  `git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6`,
+  digest `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+
+El repositorio maestro Gitea `encit/encit-infrastructure` contiene además
+`repos/revista/image/Dockerfile`, cuyo SHA-256 registrado es
+`408593441b6c5a35ebb488b08b660dec1eee6eba760736e467c4e74598be2d67`.
+La existencia de ese archivo no demuestra que haya sido la fuente del build
+publicado ni que sea idéntico al Dockerfile del repositorio de aplicación.
+
+**Corrección necesaria al diseño del pipeline:** el Jenkinsfile está alojado
+en `encit-infrastructure`, pero debe obtener de forma explícita el código
+fuente desde `encit/revista`, fijar y registrar la rama/tag y SHA de ese
+checkout, y construir desde ese árbol. No debe limitarse a cambiar la ruta del
+Dockerfile dentro del repositorio maestro. La rama `feature/ojs-3.5-dockerfile`
+y el commit `c8ffebc` identifican el origen histórico del artefacto validado;
+antes de automatizar releases debe definirse una referencia de aplicación
+apta para promoción, sin tratar automáticamente una rama feature como release.
+
+Esta distinción es necesaria para preservar la reproducibilidad y la trazabilidad
+del digest ya publicado. No se reconstruyó la imagen ni se modificó Gitea como
+parte de esta documentación.
