@@ -1021,3 +1021,37 @@ La integración de código en Gitea y la eliminación de la rama remota quedaron
 - No se iniciaron contenedores OJS/MariaDB ni se desplegó o modificó PROD.
 
 El siguiente paso técnico es preparar y construir, con autorización específica, una imagen desde el HEAD integrado de `main`, registrar la correspondencia commit–digest y validar el artefacto en TEST antes de considerar cualquier promoción.
+
+
+## 32. Construcción local aislada de la imagen OJS desde main (2-dic-2026)
+
+Después de confirmar la integración del código en Gitea, el administrador autorizó construir localmente una nueva imagen desde el HEAD integrado de `encit/revista:main`.
+
+### Origen y resultado
+
+- HEAD de `main` utilizado: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Se confirmó la presencia de `Dockerfile` y `docker/php/encit-ojs.ini`, con versión OJS `3.5.0-6`.
+- La construcción terminó correctamente: Docker reportó `15/15 FINISHED`.
+- Imagen local: `encit/revista:ojs-3.5.0-6-main-21ae67c0`.
+- Image ID: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- Manifest list digest exportado: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- Tamaño reportado: 297,989,485 bytes.
+- Fecha de creación reportada: 2026-12-02 16:35:23 -0600.
+- La imagen usa como base `php:8.3-apache-bookworm@sha256:353569a793b80b5e7e90bd750f5939e21b9f2a96b22cf77d6`.
+
+### Protección de la instancia TEST existente
+
+Antes de construir, el administrador comprobó que OJS web estaba `running` y MariaDB `healthy` en TEST. Después de la construcción confirmó que ambos servicios conservaron sus contenedores, imagen y estado.
+
+La construcción fue local y aislada: no recreó ni reinició los servicios existentes, no publicó la imagen al Registry y no desplegó la nueva imagen en `https://xitle.test.encit.unam.mx/`.
+
+### Alcance y siguiente validación
+
+Este resultado demuestra que la imagen se construyó desde el commit integrado de `main`; por sí solo no demuestra que la nueva imagen arranque correctamente ni que supere pruebas funcionales de OJS.
+
+- No se ejecutó Jenkins.
+- No se publicó la imagen al Registry.
+- No se sustituyó ni modificó el OJS que ya está en TEST.
+- No se desplegó ni modificó PROD.
+
+El siguiente paso es validar la imagen nueva mediante un contenedor temporal aislado, sin montar los datos ni la configuración de la instancia TEST existente y sin interferir con sus puertos o servicios. La publicación al Registry y cualquier sustitución de la instancia TEST requieren autorización separada.
