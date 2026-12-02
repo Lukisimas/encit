@@ -352,3 +352,22 @@ namespace por `encit/ojs` sin una publicación y validación explícitas.
 
 **Estado de PROD:** la imagen fue descargada y su ID/digest verificados; no
 se iniciaron contenedores OJS/MariaDB y la aplicación no está desplegada.
+
+
+### Aclaración sobre la fuente de código del build
+
+La evidencia de la imagen publicada identifica como fuente de la construcción
+el repositorio de aplicación Gitea `encit/revista`, rama
+`feature/ojs-3.5-dockerfile`, commit `c8ffebc`. La construcción utilizó
+los archivos `Dockerfile` y `docker/php/encit-ojs.ini` de ese checkout.
+El repositorio maestro `encit/encit-infrastructure` también contiene
+`repos/revista/image/Dockerfile`, pero no se ha demostrado que sea idéntico
+al Dockerfile usado para generar el digest publicado.
+
+En consecuencia, el pipeline alojado en el repositorio maestro debe realizar
+un checkout explícito y trazable de `encit/revista` y construir desde el
+repositorio de aplicación. No basta con usar el Dockerfile homónimo que está
+dentro del repositorio maestro. Antes de habilitar releases debe acordarse
+qué rama o tag del repositorio de aplicación constituye una fuente liberable;
+el commit histórico `c8ffebc` documenta el origen del artefacto validado,
+pero no convierte por sí solo una rama `feature/*` en rama de producción.
