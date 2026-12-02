@@ -680,3 +680,42 @@ Se detienen las repeticiones de bloques largos y pruebas equivalentes de autenti
 - No se ejecutó el pipeline ni se construyó/publicó imagen alguna.
 - No se desplegó ni inició ningún servicio OJS/MariaDB.
 - La validación sintáctica/Declarative del Jenkinsfile real queda pendiente.
+
+
+## 22. Revisión estática del Jenkinsfile fuera de Jenkins (2-dic-2026)
+
+Por decisión operativa se descartan nuevas validaciones desde la consola, API o endpoints de Jenkins. La revisión continúa únicamente sobre el código y la evidencia ya disponible, sin invocar Jenkins ni ejecutar el pipeline.
+
+### Hallazgo confirmado por inspección de los archivos
+
+El smoke test del Jenkinsfile preparado comprueba:
+
+```sh
+test -d /var/www/ojs-files
+```
+
+Sin embargo, el Dockerfile de la aplicación crea el directorio persistente de archivos en:
+
+```text
+/var/ojs-files
+```
+
+Las rutas no coinciden. Por ello, la etapa `Image smoke tests` fallaría en esa comprobación aun cuando la imagen se construyera correctamente. La prueba debe apuntar a `/var/ojs-files`, que es la ruta creada por el Dockerfile. Este hallazgo es una revisión estática; no se ejecutó el contenedor para reproducirlo.
+
+### Dependencias y condiciones que siguen sin verificarse
+
+- El guard `env.BRANCH_NAME == 'main'` requiere que el job exponga `BRANCH_NAME`, como sucede en un job Multibranch. No se ha configurado ni inspeccionado un job OJS; no debe suponerse que una tarea Pipeline convencional desde SCM proporciona esa variable.
+- Los IDs `gitea-jenkins-token` y `gitea-registry` aparecen en el Jenkinsfile, pero no se ha comprobado la existencia, tipo, alcance ni permisos de esas credenciales. No se consultará Jenkins para verificarlos por decisión del usuario.
+- La rama `main` del repositorio Gitea `encit/revista` se verificó previamente en `9d1f0ceefd44e2d04d3cc1a529ca616038ab1277`, sin la implementación Docker. El pipeline debe detenerse en `Validate application contract` hasta que el Dockerfile y el INI se integren a `main` mediante revisión.
+- El plugin Declarative Pipeline, Git, Credentials Binding y Multibranch estaban instalados según la inspección anterior. La presencia de plugins no equivale a validar la sintaxis del Jenkinsfile ni a confirmar la configuración del job.
+
+### Estado de la revisión
+
+- Se identificó una discrepancia concreta de ruta en el smoke test.
+- No se ha aplicado todavía la corrección en el checkout operativo Gitea.
+- No se ha ejecutado Groovy, el parser de Jenkins ni el pipeline.
+- No se ha llamado a la consola/API de Jenkins para continuar esta revisión.
+- No se han creado jobs ni cambiado credenciales, usuarios, permisos o configuración.
+- No se ha construido ni publicado imagen alguna, ni se ha desplegado OJS.
+
+**Siguiente paso documental y de código:** corregir la ruta del smoke test en el Jenkinsfile local del repositorio operativo Gitea, después de verificar su rama, HEAD, estado y SHA actual. La corrección requiere autorización específica para editar ese archivo; su publicación requiere autorización separada. La validación completa del parser queda pendiente y no se afirmará como superada.
