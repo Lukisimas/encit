@@ -445,3 +445,36 @@ Después se podrá decidir el mecanismo persistente adecuado para que PROD use
 el DNS privado de OPNsense en VLAN 51 (`10.129.101.1`) para los nombres
 internos. No instalar ni habilitar servicios, ni editar `resolv.conf`, en
 esta etapa.
+
+
+### Inspección de dhcpcd-base y sus registros en PROD (2-dic-2026)
+
+La revisión de `/etc/dhcpcd.conf` y del paquete mostró:
+
+- `/etc/dhcpcd.conf` pertenece a `dhcpcd-base`, es un archivo
+  `root:root` modo `0644`, con fecha de modificación 25-dic-2025.
+  Su contenido corresponde a la configuración de ejemplo distribuida por
+  dhcpcd; no contiene una configuración específica para `ens15f0`.
+- El paquete instalado es `dhcpcd-base 1:10.1.0-11+deb13u3`.
+  `apt-cache policy` muestra la misma versión como candidata desde
+  Debian trixie.
+- El historial de dpkg registra la instalación de
+  `dhcpcd-base 1:10.1.0-11+deb13u2` el 10-ago-2026 y su actualización a
+  `1:10.1.0-11+deb13u3` ese mismo día.
+- Las comprobaciones anteriores no encontraron unidad
+  `dhcpcd.service`, proceso `dhcpcd` ni un gestor DNS activo asociado.
+
+La presencia del paquete base y de su archivo de ejemplo no demuestra que el
+cliente dhcpcd esté instalado como servicio ni que haya generado recientemente
+`/etc/resolv.conf`. La cabecera del archivo sigue siendo evidencia de su
+origen declarado, pero no de un proceso actualmente activo. No se identificó
+todavía el procedimiento que dejó los resolvers institucionales en el archivo.
+
+**Pendiente:** revisar los archivos instalados por `dhcpcd-base` y las
+unidades/scripts que proporciona, para confirmar si el paquete base incluye
+algún mecanismo ejecutable relacionado con la resolución DNS. También revisar
+los metadatos de los archivos de red instalados. No instalar ni retirar
+paquetes, no habilitar servicios y no modificar `/etc/resolv.conf` ni
+`/etc/network/interfaces` en esta etapa.
+
+No se realizaron cambios en PROD.
