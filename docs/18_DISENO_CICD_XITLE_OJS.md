@@ -1327,3 +1327,22 @@ Por tanto, la consulta anterior de archivos `config.xml` bajo `$JENKINS_HOME/job
 - La creación/configuración del job y la ejecución del pipeline son acciones futuras; no se realizaron en esta etapa.
 
 No se modificó Jenkins, no se creó ningún job, no se ejecutó ningún build y no se publicaron imágenes adicionales. Tampoco se modificaron los servicios OJS, TEST o PROD. Los cambios del repositorio Gitea continúan sujetos a su revisión y autorización independiente.
+
+## 41. Autorización para continuar con la configuración operativa de Jenkins
+
+**Fecha:** 2 de diciembre de 2026.
+
+El administrador autorizó continuar con los cambios operativos y avanzar a la siguiente etapa. Se mantiene como hecho de partida que Jenkins no tiene actualmente ningún job instalado para Revista Xitle: el único job de prueba creado anteriormente fue eliminado, tal como se registró en la sección 40.
+
+### Siguiente paso autorizado
+
+Preparar y configurar un job persistente de tipo **Pipeline from SCM** para Revista Xitle, utilizando el Jenkinsfile versionado en el repositorio Gitea `encit/encit-infrastructure`. El job deberá apuntar a la rama `main` y a la ruta `repos/revista/ci/Jenkinsfile`, sujeto a verificar los nombres y valores exactos en la configuración de Jenkins antes de guardar.
+
+La configuración inicial debe limitarse al pipeline actual de build, pruebas de imagen, publicación al Registry y archivo de `release-manifest.json`. La política de retención deberá conservar los builds y manifiestos durante el periodo requerido para promoción y auditoría; su valor se definirá al configurar el job, no se presume que exista actualmente.
+
+### Límites de esta autorización
+
+La autorización para continuar no equivale a autorización para desplegar OJS ni para modificar datos o servicios de TEST/PROD. La primera ejecución del job publicará una imagen en el Registry y archivará su manifiesto; antes de ejecutarla se confirmará que el job apunta al repositorio/rama/Jenkinsfile correctos y que sus credenciales y agente Docker están disponibles. No se incluyen etapas de despliegue, SSH, migraciones, respaldos remotos ni cambios de firewall/DNS/proxy.
+
+No se ha creado todavía el job ni ejecutado un build desde esta documentación. La configuración real y sus resultados deberán registrarse después de que el administrador los aplique y comparta la evidencia correspondiente.
+
