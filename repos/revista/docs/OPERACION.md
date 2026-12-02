@@ -608,3 +608,49 @@ la resolución/HTTPS desde el daemon Docker ni la descarga de la imagen.
 que el ID/digest coincide con
 `sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
 No iniciar contenedores OJS/MariaDB en esta etapa.
+
+
+### Confianza TLS de Docker y descarga verificada de OJS en PROD (2-dic-2026)
+
+Tras cambiar el resolver del host, el primer intento de acceso al Registry mediante
+Docker falló por confianza TLS:
+
+```text
+tls: failed to verify certificate: x509: certificate signed by unknown authority
+```
+
+El diagnóstico de solo lectura confirmó que el servidor presenta el certificado
+`CN=*.infra.encit.unam.mx`, emitido por `ENCiT Internal Root CA`; OpenSSL devolvió
+`Verify return code: 0 (ok)`. La CA ya estaba instalada en el almacén del sistema
+y `curl https://git.infra.encit.unam.mx/v2/` devolvió
+`HTTP=401 TLS_VERIFY=0`, respuesta esperada sin autenticación y con TLS validado.
+No existía un directorio específico de certificados de Docker para el Registry.
+
+Tras autorización expresa, se creó
+`/etc/docker/certs.d/git.infra.encit.unam.mx/` y se instaló la CA validada como
+`ca.crt`, propietario `root:root`, modo `0644`, tamaño 1960 bytes. El SHA-256
+del archivo instalado coincidió con el origen:
+`3dd2b8219386495e2f651b1d091e83007191a07f6a4618cc762f7d56e6feceb5`.
+La huella SHA-256 del certificado X.509 coincide con la CA interna previamente
+validada:
+`C6:62:ED:C2:95:2C:23:50:DC:FC:78:3E:30:76:6E:B4:69:18:6A:B6:57:A6:40:36:84:6C:54:36:66:23:F3:B7`.
+Docker permaneció activo; no fue necesario reiniciar el daemon.
+
+Después de instalar la CA específica de Docker, la autenticación al Registry y
+la descarga de la imagen terminaron correctamente. La inspección local devolvió:
+
+```text
+ID=sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071
+RepoDigest=git.infra.encit.unam.mx/encit/revista@sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071
+RESULTADO=OK: ID coincide con el esperado
+```
+
+La sesión de Registry se cerró con `docker logout`. La imagen queda descargada
+localmente en PROD y su ID y digest coinciden exactamente con el artefacto publicado
+desde TEST.
+
+**Resultado:** quedan validados desde PROD la resolución DNS normal, la confianza
+TLS del sistema y de Docker, la autenticación al Registry y la descarga íntegra de
+la imagen OJS 3.5.0-6 esperada. No se inició ni recreó ningún contenedor OJS/MariaDB,
+no se levantaron servicios ni se desplegó la aplicación. La imagen descargada no
+equivale a una instalación o puesta en producción.
