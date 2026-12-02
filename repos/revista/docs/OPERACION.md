@@ -580,3 +580,31 @@ repetir la descarga autenticada de la imagen OJS, verificando el digest
 esperado. Hasta completar esas pruebas, no se considera validado el acceso
 del daemon Docker al Registry. No se han iniciado contenedores OJS/MariaDB
 en PROD.
+
+
+#### Validación del resolver del sistema y HTTPS desde PROD (2-dic-2026)
+
+Después del cambio de `/etc/resolv.conf`, las pruebas ejecutadas en
+`produccion` confirmaron:
+
+- `getent ahostsv4 git.infra.encit.unam.mx` devolvió
+  `10.129.100.2`.
+- `getent ahostsv4 deb.debian.org` resolvió mediante CNAME a
+  `debian.map.fastlydns.net`, con dirección
+  `199.232.158.132`.
+- `curl https://git.infra.encit.unam.mx/` devolvió
+  `HTTP=200 TLS_VERIFY=0`, validando HTTPS con el almacén de confianza
+  del sistema y la resolución normal, sin `--resolve`.
+- El archivo efectivo conserva `search produccion.encit.unam.mx` y
+  contiene como único servidor `nameserver 10.129.101.1`.
+
+**Resultado:** la resolución DNS normal del host PROD funciona para el
+nombre privado del Registry y para un nombre público; HTTPS a Gitea funciona
+con validación TLS correcta. Queda validado el resolver del sistema, no aún
+la resolución/HTTPS desde el daemon Docker ni la descarga de la imagen.
+
+**Pendiente:** repetir la descarga autenticada de
+`git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6` desde PROD y comprobar
+que el ID/digest coincide con
+`sha256:3ee56246e3f00b8089d038fcfc20db5351025010bb280d02f782fdb9c5050071`.
+No iniciar contenedores OJS/MariaDB en esta etapa.
