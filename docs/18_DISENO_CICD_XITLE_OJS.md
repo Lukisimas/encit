@@ -1084,3 +1084,31 @@ No se publicó la imagen al Registry, no se ejecutó Jenkins y no se desplegó P
 ### Siguiente etapa propuesta
 
 La imagen local superó el smoke test aislado. El paso siguiente puede ser revisar el contrato de despliegue y preparar la promoción/publicación al Registry, conservando el mismo artefacto por digest. La publicación y cualquier actualización de la instancia TEST deben autorizarse por separado.
+
+
+## 34. Publicación de la imagen OJS construida desde main en Gitea Registry (2-dic-2026)
+
+Después de la construcción local y del smoke test aislado documentados en las secciones 32 y 33, el administrador autorizó publicar el mismo artefacto en el Container Registry institucional.
+
+### Referencia publicada
+
+```text
+git.infra.encit.unam.mx/encit/revista:ojs-3.5.0-6-main-21ae67c0
+```
+
+- Commit de aplicación de origen: `21ae67c0dbfaf318b012d88f3df514cc1769188c` (rama `main` de `encit/revista`).
+- Digest OCI informado por `docker push`: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- Image ID local antes y después de publicar: `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- El push terminó correctamente; Docker reportó las capas como `Pushed` o `Layer already exists`.
+- La comprobación posterior `docker manifest inspect` de la referencia etiquetada terminó correctamente y confirmó que el Registry devuelve el manifiesto.
+- La configuración temporal `DOCKER_CONFIG` se eliminó al finalizar. No se incorporaron credenciales al artefacto ni a la documentación.
+
+### Alcance y límites
+
+La publicación conserva el artefacto construido y probado; no hubo reconstrucción durante el push. La coincidencia entre el digest informado por el Registry y el Image ID local coincide con la identidad registrada en la sección 32.
+
+Esta operación sólo publicó la imagen. No descargó ni desplegó el artefacto en TEST o PROD, no reinició ni modificó los servicios OJS/MariaDB existentes, no ejecutó migraciones y no ejecutó Jenkins. La instancia TEST existente permanece fuera del alcance de esta operación.
+
+### Estado
+
+La imagen está publicada y el manifiesto remoto es accesible. El digest anterior identifica el artefacto candidato construido desde el HEAD integrado de `main`; cualquier despliegue o promoción a TEST/PROD requiere revisión y autorización específicas. La publicación no constituye aprobación de despliegue ni cierre del proceso de validación funcional.
