@@ -2058,3 +2058,29 @@ no se ejecutó el instalador web ni se probó SMTP.
 No usar `docker compose up -d` sin especificar servicios: iniciaría también
 los procesos worker/scheduler antes de completar la instalación. Esta secuencia
 es una preparación, no una autorización para iniciar servicios.
+
+
+## 64. Inicio exclusivo de MariaDB en PROD (3-dic-2026)
+
+Después de la autorización explícita del administrador para iniciar únicamente
+el servicio `db`, se ejecutó en `produccion`:
+
+```bash
+docker compose --env-file .env -f compose.yaml up -d db
+```
+
+Docker descargó la imagen fijada
+`mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`,
+creó la red interna `encit-revista-prod_ojs_internal` y creó el contenedor
+`encit-revista-prod-db-1`. La comprobación posterior del estado reportó:
+
+```text
+running healthy
+```
+
+**Resultado:** MariaDB PROD está en ejecución y su healthcheck está saludable.
+
+**Alcance:** sólo se inició `db`. No se iniciaron `web`, `worker` ni
+`scheduler`; no se abrió el instalador OJS, no se crearon cuentas
+administrativas ni se probó SMTP. El siguiente paso requiere autorización
+independiente para iniciar únicamente `web`.
