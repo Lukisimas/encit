@@ -197,3 +197,18 @@ La operación terminó correctamente y el comando reportó: `OK: conexión y SET
 **Conclusión:** la conexión PHP directa desde el contenedor web autentica correctamente y puede ejecutar la misma sentencia de zona horaria indicada en el error del instalador. Junto con la consulta previa a `information_schema.tables`, que mostró cero tablas, la evidencia indica que el fallo original no se reproduce fuera del flujo de instalación y que el esquema continúa sin inicializarse. La causa del error original permanece pendiente de aislar; no debe atribuirse a la contraseña ni a la zona horaria sin evidencia adicional.
 
 No se modificaron datos, credenciales, permisos ni servicios. No se reenvió el formulario. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+
+## Prueba PDO desde el contenedor web con parámetros de config.inc.php (3-dic-2026)
+
+Para aislar la diferencia entre la conexión directa de PHP y el flujo del instalador, el administrador ejecutó una prueba de sólo lectura desde el contenedor `web`, creando una conexión PDO con los parámetros `host`, `name`, `username` y `password` leídos de `/var/www/html/config.inc.php`. La prueba ejecutó además la sentencia:
+
+```sql
+SET time_zone = '-06:00';
+```
+
+El resultado fue: `OK: PDO conectado y SET time_zone exitoso`.
+
+**Conclusión:** también funciona PDO desde el contenedor web con las credenciales almacenadas en `config.inc.php`, y la sentencia exacta que aparece en el error del instalador se ejecuta correctamente fuera del envío del formulario. Sumado a las pruebas previas con MariaDB y `mysqli`, no hay evidencia de un fallo general de autenticación, permisos, conectividad o zona horaria. La diferencia pendiente de aislar está en el flujo de instalación y/o en los valores efectivos que éste utiliza al procesar el formulario. No se atribuye todavía una causa concreta.
+
+No se modificaron credenciales, permisos, datos ni servicios. No se reenvió el formulario y no se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
