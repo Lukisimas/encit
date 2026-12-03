@@ -1775,7 +1775,7 @@ La plantilla `repos/revista/deploy/production/.env.example` se documentó previa
 ### Secuencia propuesta para la ventana de promoción
 
 1. Confirmar el estado actual de PROD y el alcance de la ventana: contenedores, proyecto Compose, rutas, permisos, configuración OJS existente y estado del proxy. No asumir que el estado reportado en una revisión anterior sigue vigente.
-2. Revisar en Gitea `main` los tres archivos de producción y el Jenkinsfile; verificar que el Compose resuelva la imagen web, worker y scheduler al mismo digest candidato y conserve MariaDB fijada, redes y montajes previstos.
+2. Revisar en Gitea `main` el Compose de producción, `.env.example` y el Jenkinsfile; verificar que el Compose resuelva la imagen web, worker y scheduler al mismo digest candidato y conserve MariaDB fijada, redes y montajes previstos.
 3. Verificar que existan respaldos recuperables y recientes de cualquier base de datos, configuración y archivos de OJS que ya existan en PROD. Si PROD está vacío, confirmar explícitamente ese estado antes de inicializarlo. No borrar ni sobrescribir datos.
 4. Preparar el `.env` local de PROD con URL pública, credenciales exclusivas de producción, rutas persistentes, SMTP y `OJS_IMAGE` fijado al digest candidato. Mantenerlo protegido y no mostrar secretos.
 5. Validar `docker compose config --quiet` sin iniciar servicios; revisar que la resolución de imágenes sea la esperada y que MariaDB no tenga puertos publicados.
