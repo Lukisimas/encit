@@ -2,34 +2,34 @@
 
 **Fecha de revisión:** 3 de diciembre de 2026  
 **Repositorio de aplicación:** Gitea `encit/revista`  
-**Rama local inspeccionada:** `feature/ojs-3.5-dockerfile`  
-**HEAD local inspeccionado:** `1caef74409164b8d825a6a8552c7312c3d03f784`  
-**Rama remota de aplicación:** `origin/main`  
-**HEAD remoto observado:** `21ae67c0dbfaf318b012d88f3df514cc1769188c`  
-**Repositorio documental:** GitHub `Lukisimas/encit`
+**Rama de trabajo local:** `deploy/ojs-material-2026-12-03`  
+**Base remota observada:** `origin/main` en `21ae67c0dbfaf318b012d88f3df514cc1769188c`  
+**Repositorio documental:** GitHub `Lukisimas/encit`  
+**PR documental:** [#3](https://github.com/Lukisimas/encit/pull/3)
 
-## 1. Objetivo
+## 1. Objetivo y alcance
 
-Cerrar la preparación del material de despliegue de OJS en el repositorio de aplicación, manteniendo separados los entornos TEST y PROD, excluyendo secretos y respaldos, y documentando el ciclo de preparación inicial, instalación y operación.
+Registrar la revisión y actualización del material `deploy/` para OJS 3.5.0-6, manteniendo separados TEST y PROD, excluyendo secretos y respaldos, y describiendo el flujo de preparación inicial, instalación y operación posterior.
 
-Esta revisión documental no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall o modificaciones de producción.
+Esta documentación no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall ni modificaciones de producción. Las validaciones descritas fueron estáticas y no iniciaron servicios.
 
-## 2. Estado de Git observado
+## 2. Estado Git de Gitea
 
-En el clon local de `encit/revista`:
+Se confirmó que el repositorio local de aplicación es `encit/revista`, distinto del repositorio de infraestructura `encit/encit-infrastructure`.
 
-- La rama `feature/ojs-3.5-dockerfile` estaba en `1caef74409164b8d825a6a8552c7312c3d03f784`.
-- La rama local no tenía upstream configurado.
-- `origin` apuntaba a `https://git.infra.encit.unam.mx/encit/revista.git`.
-- El único branch remoto enumerado era `origin/main`, en `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
-- La rama local `main` estaba cuatro commits detrás de `origin/main`; la historia de la imagen OJS ya se había integrado mediante el PR #1 de Gitea.
-- Los cinco archivos de despliegue listados en la sección 3 aparecían sin seguimiento de Git.
+La rama local de trabajo se creó correctamente desde `origin/main`:
 
-No se debe volver a publicar la implementación del Dockerfile por el mero hecho de incorporar el material `deploy/`: la imagen endurecida ya está integrada en `origin/main`.
+- Rama: `deploy/ojs-material-2026-12-03`.
+- Base: `origin/main`.
+- HEAD base observado: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- El árbol de trabajo mostró los respaldos `Dockerfile.bak-*` y `deploy/` sin seguimiento.
+- No se realizó commit ni push a Gitea durante esta revisión.
 
-## 3. Material local pendiente de versionado
+La imagen endurecida OJS ya estaba integrada en `origin/main`; no se debe volver a publicar la implementación del Dockerfile como parte de esta tarea documental.
 
-Los archivos candidatos observados fueron:
+## 3. Archivos de despliegue revisados
+
+El conjunto de material previsto para versionado contiene exactamente:
 
 - `deploy/README.md`
 - `deploy/testing/compose.yaml`
@@ -37,84 +37,120 @@ Los archivos candidatos observados fueron:
 - `deploy/production/.env.example`
 - `deploy/scripts/generate-config.sh`
 
-También existían respaldos `.bak-*` en el árbol de trabajo. Se excluyen del conjunto candidato y deben conservarse localmente hasta que el administrador determine lo contrario.
+Los archivos reales `.env` no forman parte del conjunto. `git check-ignore -v` confirmó que `deploy/testing/.env` y `deploy/production/.env` quedan excluidos por la regla `.gitignore: .env`.
 
-El archivo real `deploy/testing/.env` no estaba versionado y la regla `.gitignore` `.env` lo excluía. Debe permanecer fuera del repositorio. La misma regla aplica a los archivos reales de entorno PROD y a cualquier secreto, configuración generada o dato persistente.
+Se identificaron respaldos locales que deben permanecer excluidos:
 
-## 4. Evidencia de TEST
+- `Dockerfile.bak-https-proxy-20261130-175740`
+- `Dockerfile.bak-php-limits-20261130-184809`
+- `deploy/scripts/generate-config.sh.bak-20261127`
+- `deploy/scripts/generate-config.sh.bak-lines-20261127`
+- `deploy/testing/compose.yaml.bak-postinstall-20261130-182409`
+- `deploy/testing/compose.yaml.bak-preinstall-20261130-180357`
 
-### 4.1 Compose
+También deben excluirse credenciales, claves, certificados privados, `config.inc.php`, bases de datos, archivos de usuarios, cachés y demás datos persistentes. No se borró ningún respaldo.
 
-El archivo local `deploy/testing/compose.yaml` tenía SHA-256:
+## 4. Cambios revisados en el material
 
-```text
-4bae4c06c557f4499d3981f82148f0fcc22ef086863d82c760ae74099a7217d8
+### 4.1 README
+
+El README describe:
+
+- Separación de variables y secretos por entorno.
+- Preparación del archivo local de TEST.
+- Uso del generador como herramienta de inicialización exclusiva.
+- Instalación inicial y retorno a montaje de solo lectura.
+- Rutas persistentes, redes y alias de TEST.
+- Operación posterior a la instalación.
+- Contrato esperado para el ejemplo PROD.
+- Límites de las validaciones y exclusiones de versionado.
+
+El documento advierte expresamente que el generador no debe ejecutarse sobre una instalación existente.
+
+### 4.2 Ejemplo TEST
+
+El ejemplo conserva `IMAGE`, las variables MariaDB, las rutas persistentes TEST, `OJS_SANDBOX=Off` y SMTP hacia Mailpit. Añade:
+
+```ini
+OJS_CONFIG_READ_ONLY=true
 ```
 
-Permisos observados: `root:root`, modo `0640`.
+El valor predeterminado mantiene el montaje de `config.inc.php` como solo lectura. La opción `false` queda reservada al procedimiento de instalación inicial y requiere autorización operativa específica. No se modificó el `.env` real.
 
-El Compose define:
+### 4.3 Ejemplo PROD
 
-- MariaDB `11.8.9` fijada por digest.
-- Persistencia de base de datos en `/srv/encit/data/revista/test/mariadb`.
-- Montaje individual de `config.inc.php` como solo lectura.
-- Directorios persistentes para archivos privados, archivos públicos y caché.
-- Redes externas `ojs_internal` y `encit_control_edge`.
-- Alias de proxy `revista-test-web`.
-- No declara publicación directa de puertos.
+Se corrigió el contrato de variables:
 
-### 4.2 Directorios y configuración instalada
+- `OJS_IMAGE` en lugar de `IMAGE`.
+- `SMTP_SECURITY=tls`.
+- `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`.
+- Rutas persistentes de PROD separadas de TEST.
+- Imagen OJS 3.5.0-6 fijada por digest.
 
-Se verificaron estos identificadores y modos:
+El ejemplo contiene marcadores para credenciales y servidor SMTP; no contiene credenciales reales. El Compose operativo de producción y su contrato pertenecen a `encit/encit-infrastructure`, no a este Compose de TEST.
 
-| Ruta | UID:GID | Modo |
+### 4.4 Compose TEST
+
+Se conservan MariaDB 11.8.9 fijada por digest, las rutas persistentes, las redes externas `ojs_internal` y `encit_control_edge`, el alias `revista-test-web` y la ausencia de publicación directa de puertos.
+
+El único cambio funcional en el archivo fue parametrizar el montaje de configuración, con valor predeterminado seguro:
+
+```yaml
+read_only: ${OJS_CONFIG_READ_ONLY:-true}
+```
+
+No se ejecutó `docker compose up`, `down`, `restart` ni recreación de contenedores.
+
+### 4.5 Generador
+
+El generador se mantuvo sin modificaciones. Su SHA-256 observado permaneció:
+
+```text
+8dab08ef9ad01736c1c50f672773fbd2ad26cf80a68b0ef1c1d5ae26db938275
+```
+
+La inspección de su contrato confirmó que distingue TEST mediante `IMAGE` y PROD mediante `OJS_IMAGE`; para PROD exige `SMTP_SECURITY=tls`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`. Requiere root, Docker y Python 3, inspecciona una imagen local, genera secretos sin imprimirlos y no sobrescribe un `config.inc.php` existente.
+
+## 5. Evidencia de TEST instalada
+
+El administrador reportó la instalación de OJS completada con éxito el 3 de diciembre de 2026. Las verificaciones compartidas indicaron:
+
+| Elemento | Propietario UID:GID | Modo |
 |---|---:|---:|
 | Raíz de TEST | `0:0` | `0750` |
 | MariaDB | `999:999` | `0750` |
-| Configuración | `33:33` | `0750` |
+| Directorio de configuración | `33:33` | `0750` |
 | `config.inc.php` | `33:33` | `0640` |
 | Archivos privados | `33:33` | `0750` |
 | Archivos públicos | `33:33` | `0750` |
 | Caché | `33:33` | `0750` |
 
-El archivo de configuración reportó `installed=On`. La combinación de propietario `www-data`, modo `0640` y montaje Compose de solo lectura es coherente con la operación posterior a la instalación.
+La configuración reportó `installed=On`. No regenerar el archivo ni cambiar el montaje del contenedor existente como parte de la revisión documental.
 
-El generador no debe volver a ejecutarse sobre esta instalación: se niega a sobrescribir un `config.inc.php` existente y su plantilla de salida establece `installed=Off`.
+## 6. Huellas y validaciones
 
-## 5. Contrato del generador y ejemplos de entorno
+Huellas SHA-256 de los archivos revisados después de la actualización:
 
-La inspección del generador confirmó que:
+| Archivo | SHA-256 |
+|---|---|
+| `deploy/README.md` | `a81d622d352170046328c04b820ad46272087313c2e28971cd28d97e81902dc2` |
+| `deploy/testing/.env.example` | `910f5257646824d29e0d3ee7363b87151972be8e3726d70626813bef2ee83a0d` |
+| `deploy/production/.env.example` | `42fc1646c06945547db6cedf7275857d0ee475c72029f46e6fe4319fdcadc93b` |
+| `deploy/testing/compose.yaml` | `84166f1ff5b906af9eee50f4e7950a93ac5f5b268c62e6152a20b0a39abd0b6a` |
+| `deploy/scripts/generate-config.sh` | `8dab08ef9ad01736c1c50f672773fbd2ad26cf80a68b0ef1c1d5ae26db938275` |
 
-- Se ejecuta como root y requiere Docker y Python 3.
-- Lee un archivo de entorno mediante un parser limitado; no evalúa el contenido como shell.
-- Verifica la imagen local sin descargarla.
-- Extrae el template oficial de la imagen OJS.
-- Genera secretos sin imprimirlos.
-- Publica el archivo de forma exclusiva, sin sobrescribir un destino existente.
-- Exige `OJS_SANDBOX=Off`, URL HTTPS y directorios persistentes absolutos ya existentes.
-- Desactiva los ejecutores integrados de trabajos y tareas.
-- Distingue TEST mediante `IMAGE` y PROD mediante `OJS_IMAGE`.
+Validaciones reportadas:
 
-Se detectó una incompatibilidad en el ejemplo PROD observado: declaraba `IMAGE`, `SMTP_USER` y `SMTP_PASSWORD`, mientras que el generador para PROD requiere `OJS_IMAGE`, `SMTP_SECURITY=tls`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`. El ejemplo PROD también contenía marcadores de posición para rutas y SMTP. Por ello no debía considerarse validado ni listo para uso.
+- `bash -n deploy/scripts/generate-config.sh`: OK.
+- `docker compose --env-file deploy/testing/.env -f deploy/testing/compose.yaml config --quiet`: OK.
+- `git check-ignore -v` para los archivos reales de entorno: confirmó exclusión.
+- El Compose se leyó con privilegios administrativos porque tiene propietario `root:root`, modo `0640`.
+- No se iniciaron ni reiniciaron servicios durante estas validaciones.
 
-En el ejemplo TEST, `IMAGE`, `SMTP_HOST` y `SMTP_PORT` coinciden con el contrato mínimo del generador; las variables `SMTP_USER` y `SMTP_PASSWORD` no son consumidas por la rama TEST del generador inspeccionado y requieren una decisión explícita de contrato.
+## 7. Estado de publicación y siguientes pasos
 
-## 6. Criterios para cerrar el material
+La actualización local del material fue revisada, pero al registrar esta evidencia aún no se había confirmado un commit ni push a Gitea. Por tanto, no se afirma que los cinco archivos estén publicados en el remoto.
 
-Antes de considerar versionado el conjunto `deploy/`, deben cumplirse estas condiciones:
+El siguiente paso en Gitea es revisar el diff completo, preparar staging solo con los cinco archivos enumerados y verificar que no entren respaldos ni archivos reales `.env`. El commit y push a Gitea requieren autorización expresa separada.
 
-1. README describe el flujo de preparación, instalación inicial y operación posterior, sin confundirlos.
-2. Compose TEST conserva las rutas, redes y montajes comprobados; no se debe alterar el servicio instalado por el solo hecho de documentarlo.
-3. El generador se documenta como herramienta de inicialización exclusiva, nunca como mecanismo de regeneración de una instalación existente.
-4. Los ejemplos TEST y PROD utilizan nombres de variables compatibles con Compose y generador, con valores ficticios seguros.
-5. Los archivos reales `.env`, secretos, configuraciones generadas, respaldos y datos persistentes quedan excluidos.
-6. La validación sintáctica y las comprobaciones estáticas no inician ni recrean servicios.
-7. Se revisa el diff completo y el estado Git antes de crear el commit y publicarlo en Gitea.
-
-## 7. Límites de esta evidencia
-
-Esta revisión se basa en salidas de comandos proporcionadas por el administrador el 3 de diciembre de 2026. No representa una inspección directa del host ni una comprobación en vivo de Gitea.
-
-En el momento de esta revisión, el material `deploy/` seguía sin seguimiento en el clon local. No se afirma que ya haya sido corregido, committeado o publicado. Tampoco se afirma que TEST o PROD hayan sido desplegados como consecuencia de esta revisión.
-
-La documentación de GitHub registra el estado y los criterios de cierre; no sincroniza ni modifica el repositorio Gitea ni los servidores.
+Este documento registra los resultados reportados por el administrador y la revisión documental en GitHub. No representa inspección directa de los servidores ni despliegue de cambios.
