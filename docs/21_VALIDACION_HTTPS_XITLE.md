@@ -407,3 +407,18 @@ La discrepancia confirmó que el contenedor seguía leyendo el archivo anterior 
 Después de recrear `web`, una lectura PHP de sólo lectura dentro del contenedor confirmó que `/var/www/html/config.inc.php` ya contiene una contraseña de **60 caracteres**, coincidente en longitud con el archivo persistente. No se imprimió ni documentó el secreto.
 
 **Estado:** queda corregido y validado el montaje de la configuración en `web`. Está pendiente reintentar el formulario del instalador introduciendo la contraseña actualizada de 60 caracteres y comprobar si concluye la instalación. No se ha confirmado todavía la creación de la cuenta administradora. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+
+## Reinicio limpio de MariaDB PROD y reactivación de OJS web (3-dic-2026)
+
+Por autorización expresa del administrador se detuvieron exclusivamente los servicios `web` y `db` del proyecto `encit-revista-prod`. Después se eliminaron los tres elementos previamente identificados:
+
+- Directorio de datos MariaDB anterior: `/srv/encit/data/revista/prod/mariadb`.
+- Directorio de datos apartado: `/srv/encit/data/revista/prod/mariadb.pre-reset-20261203`.
+- Respaldo TAR: `/root/encit-revista-prod-mariadb-pre-reset-20261203-134338.tar`.
+
+Se creó un directorio MariaDB nuevo en la ruta persistente habitual, con UID/GID numéricos `999:999` y modo `750`. El comando de preparación terminó con el mensaje `OK: directorio MariaDB nuevo preparado.`
+
+A continuación, el administrador inició exclusivamente `db`. Docker reportó el contenedor `encit-revista-prod-db-1` como iniciado y la comprobación posterior de salud devolvió `healthy`. Después se inició exclusivamente `web`, cuyo contenedor `encit-revista-prod-web-1` fue reportado como iniciado.
+
+**Estado al cierre:** MariaDB está saludable y OJS web está iniciado sobre la base de datos recién inicializada. La instalación OJS debe retomarse desde el asistente; todavía no se ha confirmado que el formulario concluya ni que se haya creado la cuenta administradora. No se iniciaron `worker` ni `scheduler`. Se conservaron `config.inc.php`, `files`, `public` y `cache`; no se reconstruyó ni publicó una imagen nueva.
