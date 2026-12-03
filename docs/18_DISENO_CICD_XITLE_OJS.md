@@ -1394,11 +1394,11 @@ En la consulta de credenciales, el administrador reportó los siguientes registr
 - `gitea-jenkins-token`, ámbito Global, descripción «Token API Gitea - cuenta técnica Jenkins ENCiT».
 - `gitea-jenkins-api`, ámbito Global, descripción «Token API Gitea - integración Jenkins».
 
-Los identificadores son distintos y no deben tratarse como intercambiables sin revisar el Jenkinsfile y el tipo/alcance efectivo de cada credencial. La lista compartida no mostró `gitea-registry`, que es el ID esperado por el Jenkinsfile para autenticación del Registry; su existencia y tipo quedan pendientes de confirmar o crear con autorización y secreto suministrado directamente en Jenkins. No se documentan valores secretos.
+Los identificadores son distintos y no deben tratarse como intercambiables sin revisar el Jenkinsfile y el tipo/alcance efectivo de cada credencial. El administrador confirmó expresamente que `gitea-registry` no existe actualmente en Jenkins. Es un ID esperado por el Jenkinsfile para autenticación del Container Registry y deberá crearse antes de ejecutar el pipeline, una vez confirmado el tipo de credencial requerido por el binding del Jenkinsfile y los permisos mínimos de la cuenta técnica. No se documentan valores secretos.
 
 ### Estado y límites
 
 La evidencia compartida confirma que Jenkins no mostró errores en la configuración SCM y que se configuró la retención indicada. No se registra todavía como verificado que el job se haya guardado correctamente, que el agente Docker esté disponible para este job ni que las credenciales requeridas por el Jenkinsfile estén completas. No se ha ejecutado el pipeline, no se ha publicado una imagen nueva y no se ha modificado OJS TEST ni PROD.
 
-La siguiente comprobación es confirmar el estado del job guardado y resolver la credencial `gitea-registry` antes de cualquier ejecución. La primera ejecución seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto; no incluye despliegue.
+La siguiente comprobación es revisar el tipo/binding usado por el Jenkinsfile para `gitea-registry` y el tipo de la credencial `gitea-jenkins-token`, para decidir si se puede reutilizar de forma segura o si debe crearse una credencial específica. No ejecutar el pipeline hasta resolverlo. La primera ejecución seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto; no incluye despliegue.
 
