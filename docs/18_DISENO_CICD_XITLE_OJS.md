@@ -2020,3 +2020,41 @@ y autenticación TLS; no se documentan usuario ni contraseña.
 acción no inició contenedores OJS, MariaDB, worker ni scheduler; tampoco
 completó el instalador web ni validó el envío/autenticación SMTP. El generador
 adaptado permanece como cambio local no publicado en Gitea `encit/revista`.
+
+## 63. Validación de configuración y preflight de arranque PROD (3-dic-2026)
+
+Después de generar `config.inc.php`, el administrador ejecutó una validación
+estática en `produccion` sin iniciar los servicios del proyecto:
+
+- El archivo existe en `/srv/encit/data/revista/prod/config/config.inc.php`,
+  con propietario `www-data:www-data` y modo `0640`.
+- La imagen OJS fijada por digest ejecutó `php -l` en un contenedor aislado,
+  sin red; PHP informó `No syntax errors detected`.
+- `docker compose config --format json`, usando el `.env` real y sin imprimir
+  sus valores, validó los cuatro servicios esperados: `db`, `web`,
+  `worker` y `scheduler`.
+- Las referencias de imagen OJS y MariaDB coincidieron con los digests aprobados.
+- En `web`, `worker` y `scheduler`, `config.inc.php` está montado
+  exactamente una vez y como solo lectura.
+- Las redes fueron verificadas: `web` usa `ojs_internal` y
+  `encit_prod_edge`; `db`, `worker` y `scheduler` usan únicamente
+  `ojs_internal`.
+
+**Resultado:** validación satisfactoria, sin discrepancias reportadas. El
+contenedor temporal utilizado para revisar la sintaxis PHP no equivale a iniciar
+los servicios del Compose. No se inició MariaDB, OJS web, worker ni scheduler;
+no se ejecutó el instalador web ni se probó SMTP.
+
+### Secuencia propuesta para el arranque inicial (pendiente de autorización)
+
+1. Iniciar únicamente `db` y esperar su estado saludable.
+2. Iniciar únicamente `web`; comprobar el acceso al instalador mediante
+   `https://xitle.encit.unam.mx`.
+3. Completar manualmente el instalador OJS. No iniciar worker ni scheduler
+   durante la instalación.
+4. Después de confirmar la instalación, revisar y autorizar por separado el
+   inicio de `worker` y `scheduler`.
+
+No usar `docker compose up -d` sin especificar servicios: iniciaría también
+los procesos worker/scheduler antes de completar la instalación. Esta secuencia
+es una preparación, no una autorización para iniciar servicios.
