@@ -182,3 +182,18 @@ También consultó `information_schema.tables` desde MariaDB, filtrando por la b
 **Conclusión:** la credencial almacenada en la configuración de OJS autentica correctamente desde el contenedor web, y la base de datos sigue vacía. El intento fallido del instalador no creó el esquema ni dejó tablas parciales. La causa del rechazo observado durante el envío del formulario sigue sin identificarse; la prueba directa con `mysqli` no reproduce todavía el mismo flujo de conexión del instalador.
 
 No se modificaron credenciales, permisos, datos ni servicios. No se debe reenviar el formulario hasta aislar la diferencia entre la conexión directa de PHP y la conexión iniciada por el instalador. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+
+## Reproducción de la operación SQL que falló en el instalador (3-dic-2026)
+
+El administrador ejecutó desde el contenedor `web` una prueba PHP `mysqli` con los parámetros leídos de `/var/www/html/config.inc.php`. Tras conectar a la base `ojs`, ejecutó exactamente:
+
+```sql
+SET time_zone = '-06:00';
+```
+
+La operación terminó correctamente y el comando reportó: `OK: conexión y SET time_zone exitosos`.
+
+**Conclusión:** la conexión PHP directa desde el contenedor web autentica correctamente y puede ejecutar la misma sentencia de zona horaria indicada en el error del instalador. Junto con la consulta previa a `information_schema.tables`, que mostró cero tablas, la evidencia indica que el fallo original no se reproduce fuera del flujo de instalación y que el esquema continúa sin inicializarse. La causa del error original permanece pendiente de aislar; no debe atribuirse a la contraseña ni a la zona horaria sin evidencia adicional.
+
+No se modificaron datos, credenciales, permisos ni servicios. No se reenvió el formulario. Los servicios `worker` y `scheduler` permanecen detenidos.
