@@ -1506,3 +1506,44 @@ Antes de editar, revisar el bloque completo del guard y las variables disponible
 - No se ha validado todavía el pipeline completo.
 
 Este registro documenta el segundo fallo observado. No modifica ni sincroniza el repositorio operativo Gitea.
+
+
+## 47. Tercer intento Jenkins: checkout autenticado pero repositorio de aplicación no encontrado
+
+**Fecha:** 2 de diciembre de 2026.
+
+En el tercer intento del job persistente `revista-xitle`, Jenkins obtuvo el Jenkinsfile desde la rama `main` del repositorio `encit/encit-infrastructure`, revisión `82f5ae5290e30e8f9f70d85de37f650d51843a68`, con mensaje de commit «Cambio del tipo de credencial».
+
+### Avances confirmados
+
+- El guard `Guard: main only` pasó correctamente.
+- La etapa `Verify Docker-capable agent` confirmó que el agente dispone de Docker CLI y que `docker info` respondió correctamente.
+- En `Checkout application main`, Jenkins reconoció la credencial `gitea-jenkins-app-read` y la utilizó mediante `GIT_ASKPASS`. Ya no apareció la advertencia de credencial inexistente ni el error de autenticación del intento anterior.
+
+### Error observado
+
+El checkout de `https://git.infra.encit.unam.mx/encit/revista.git` terminó con:
+
+```text
+remote: Repository not found
+fatal: repository 'https://git.infra.encit.unam.mx/encit/revista.git/' not found
+```
+
+Las etapas de validación del contrato, build, smoke tests y publicación/archivo del manifiesto quedaron omitidas por el fallo del checkout.
+
+### Diagnóstico y siguiente comprobación
+
+La respuesta «Repository not found» no permite concluir por sí sola que el repositorio haya sido eliminado. Gitea puede devolver esa respuesta cuando una cuenta autenticada no tiene permiso de lectura sobre un repositorio privado; también puede deberse a una ruta, propietario o nombre incorrectos.
+
+El repositorio de aplicación esperado es el privado `encit/revista`, en la URL indicada. La credencial seleccionada ahora sí fue reconocida por Jenkins, pero la consola no demuestra que la cuenta asociada tenga acceso efectivo al repositorio.
+
+Antes de cambiar otra vez el Jenkinsfile o generar tokens, se debe comprobar en la interfaz Gitea, iniciando sesión como la cuenta técnica `jenkins`, si puede abrir exactamente el repositorio `encit/revista`. Si no puede, revisar/asignar a esa cuenta permiso de lectura sobre el repositorio privado. Si sí puede abrirlo, verificar que la credencial Jenkins `gitea-jenkins-app-read` use el usuario correcto y el PAT correspondiente a esa misma cuenta, sin mostrar ni copiar el secreto. No cambiar la URL mientras no se compruebe una discrepancia en el nombre o propietario.
+
+### Resultado y límites
+
+- El guard de rama y la disponibilidad del agente Docker pasaron.
+- El checkout de la aplicación falló con «Repository not found».
+- No se ejecutó la validación del contrato, no se construyó ni publicó una imagen y no se archivó `release-manifest.json`.
+- No se modificó OJS TEST ni PROD.
+
+Este intento confirma el avance de las etapas iniciales, pero no valida todavía el acceso de lectura de la cuenta técnica al repositorio privado ni la construcción/publicación de la imagen. Esta documentación no modifica ni sincroniza el repositorio operativo Gitea.
