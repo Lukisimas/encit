@@ -212,3 +212,16 @@ El resultado fue: `OK: PDO conectado y SET time_zone exitoso`.
 **Conclusión:** también funciona PDO desde el contenedor web con las credenciales almacenadas en `config.inc.php`, y la sentencia exacta que aparece en el error del instalador se ejecuta correctamente fuera del envío del formulario. Sumado a las pruebas previas con MariaDB y `mysqli`, no hay evidencia de un fallo general de autenticación, permisos, conectividad o zona horaria. La diferencia pendiente de aislar está en el flujo de instalación y/o en los valores efectivos que éste utiliza al procesar el formulario. No se atribuye todavía una causa concreta.
 
 No se modificaron credenciales, permisos, datos ni servicios. No se reenvió el formulario y no se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+## Localización del autoloader PKP para inspeccionar la conexión Laravel (3-dic-2026)
+
+Al intentar iniciar un diagnóstico de la conexión configurada en Laravel, el comando inicial falló porque no existe `/var/www/html/vendor/autoload.php`. La búsqueda de sólo lectura dentro del contenedor `web` encontró estos autoloaders:
+
+- `/var/www/html/lib/pkp/lib/vendor/autoload.php`
+- `/var/www/html/plugins/paymethod/paypal/vendor/autoload.php`
+
+La búsqueda limitada de `config/database.php` bajo `/var/www/html` no devolvió rutas. En una prueba PHP posterior, el administrador confirmó que la clase `Illuminate\\Support\\Facades\\DB` está disponible (`Laravel DB facade disponible=yes`). La salida compartida no mostró una ruta de `bootstrap/app.php`.
+
+**Conclusión:** se localizó el autoloader de PKP y se confirmó que la fachada DB de Laravel está disponible, pero todavía no se ha inicializado el contenedor de la aplicación ni inspeccionado la conexión efectiva usada por `DB::connection()`. Por tanto, la causa del error de autenticación durante el envío del instalador sigue sin determinarse.
+
+Las pruebas fueron de sólo lectura. No se modificaron archivos, credenciales, permisos, datos ni servicios; no se reenvió el formulario y no se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
