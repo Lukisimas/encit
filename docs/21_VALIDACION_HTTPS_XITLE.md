@@ -293,3 +293,14 @@ La búsqueda de referencias a `initializeDatabaseTimeZone()` y de operaciones de
 **Implicación para el diagnóstico:** se identificó un punto concreto que puede explicar la diferencia entre el bootstrap aislado y el POST: el flujo de instalación reemplaza la configuración Laravel `database` antes de ejecutar la sentencia de zona horaria. Aún no se conoce el contenido de `$config` ni su procedencia; por tanto, no se concluye que contenga credenciales incorrectas. El siguiente análisis debe inspeccionar cómo se construye `$config` y qué hace `parent::preInstall()`.
 
 La inspección fue de sólo lectura. No se volvió a enviar el formulario, no se modificaron archivos, configuración, credenciales, datos ni servicios.
+
+
+## Inspección de `Installer::preInstall()` y parámetros del formulario (3-dic-2026)
+
+La salida de lectura de `lib/pkp/classes/install/Installer.php` (líneas 160–184) muestra que `parent::preInstall()` registra el evento, recupera la versión actual si no está definida, prepara el locale y los locales instalados, inicializa `DBDataXMLParser` y ejecuta el hook `Installer::preInstall`. En el cuerpo inspeccionado no modifica los parámetros de conexión.
+
+La búsqueda localiza `Installer::getParam()` en `Installer.php:565`; `PKPInstall::preInstall()` usa los parámetros `databaseDriver`, `databaseHost`, `databasePort`, `unixSocket`, `databaseName`, `databaseUsername` y `databasePassword` para reemplazar la conexión Laravel antes de llamar al método padre. La búsqueda también muestra que el mismo conjunto de datos se utiliza más adelante al escribir la configuración de OJS.
+
+**Estado del diagnóstico:** el origen inmediato de la conexión de zona horaria sigue siendo el valor retornado por `getParam('databasePassword')` en el POST. La salida actual no demuestra si ese valor llega alterado, vacío o con algún problema de interpretación, ni qué ejecuta el hook registrado. El siguiente paso es inspeccionar `getParam()` y localizar el punto en que el instalador carga los parámetros de la petición y los hooks pertinentes.
+
+Inspección de sólo lectura; no se reenvió el formulario ni se modificaron archivos, credenciales, datos o servicios.
