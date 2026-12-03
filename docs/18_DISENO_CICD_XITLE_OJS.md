@@ -1856,3 +1856,41 @@ El administrador compartió el diff que muestra exclusivamente la sustitución d
 Al momento de esta documentación, el cambio permanece **local y sin commit ni push** en Gitea; por tanto, la rama remota `main` todavía no debe considerarse actualizada. No se ha reportado una validación de `docker compose config --quiet` con la plantilla corregida.
 
 No se modificó el Compose, el archivo `.env` real de PROD, el host `produccion`, los servicios, los volúmenes ni la configuración de TEST. No se descargaron imágenes ni se inició la primera instalación de OJS en PROD. La discrepancia registrada en la sección 54 sólo quedará resuelta en la fuente operativa remota cuando el cambio local sea validado y publicado con autorización.
+
+## 57. Validación y publicación del digest corregido en Gitea
+
+**Fecha:** 3 de diciembre de 2026.
+
+El administrador autorizó validar la plantilla de producción y publicar el cambio puntual en la rama `main` del repositorio operativo Gitea `encit/encit-infrastructure`.
+
+### Validación previa
+
+En el checkout `/home/administrador/repos/encit-infrastructure` del host TEST se confirmó:
+
+- Rama activa: `main`.
+- HEAD local y `origin/main` sincronizados antes del cambio, en `82f5ae5290e30e8f9f70d85de37f650d51843a68`.
+- Único archivo modificado: `repos/revista/deploy/production/.env.example`.
+- La variable `OJS_IMAGE` contiene exactamente `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- `git diff --check` terminó sin errores.
+- El Compose `repos/revista/deploy/production/docker-compose.yml` no presentó diferencias.
+- `docker compose --env-file repos/revista/deploy/production/.env.example -f repos/revista/deploy/production/docker-compose.yml config --quiet` terminó correctamente.
+
+La validación se realizó con la plantilla de ejemplo; no se mostró ni modificó el archivo `.env` real de PROD.
+
+### Publicación en Gitea
+
+Con autorización expresa del administrador, se creó y publicó el commit:
+
+- Commit: `f83f0e6`.
+- Mensaje: `fix(revista): actualizar digest OJS de producción`.
+- Archivo modificado: únicamente `repos/revista/deploy/production/.env.example`.
+- Cambio: una línea sustituida; una inserción y una eliminación.
+- Push: `main -> main` completado correctamente.
+
+La verificación posterior confirmó que HEAD local, `origin/main` y `origin/HEAD` apuntan a `f83f0e6`, con estado `## main...origin/main` y sin cambios pendientes reportados.
+
+### Alcance y límites
+
+La fuente operativa Gitea ya contiene la referencia inmutable de la imagen OJS 3.5.0-6 que fue publicada por Jenkins y validada funcionalmente en TEST. La discrepancia de digest de la plantilla de PROD queda resuelta.
+
+No se desplegó OJS en PROD, no se descargaron imágenes en ese host, no se creó ni inició MariaDB, no se generó `config.inc.php`, no se ejecutó el instalador ni se modificaron datos, directorios, proxy, DNS o firewall. PROD continúa pendiente de su primera instalación, su configuración exclusiva y la autorización específica de despliegue.
