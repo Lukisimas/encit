@@ -2084,3 +2084,33 @@ running healthy
 `scheduler`; no se abrió el instalador OJS, no se crearon cuentas
 administrativas ni se probó SMTP. El siguiente paso requiere autorización
 independiente para iniciar únicamente `web`.
+
+
+## 65. Inicio de OJS web en PROD (3-dic-2026)
+
+Después de que MariaDB alcanzó el estado `running healthy`, el administrador
+autorizó iniciar únicamente el servicio `web` en el proyecto
+`encit-revista-prod`. En el host `produccion` ejecutó:
+
+```bash
+docker compose --env-file .env -f compose.yaml up -d web
+```
+
+Compose reportó:
+
+```text
+[+] up 2/2
+✔ Container encit-revista-prod-db-1 Healthy
+✔ Container encit-revista-prod-web-1 Started
+```
+
+**Resultado:** el contenedor de OJS web fue iniciado y MariaDB permaneció
+saludable durante la operación. Esta salida confirma el inicio del contenedor,
+pero no acredita todavía que la aplicación responda por HTTPS, que el instalador
+esté accesible ni que la instalación OJS haya sido completada.
+
+**Alcance:** sólo se inició `web`; `worker` y `scheduler` permanecen
+detenidos. No se ejecutó el instalador, no se creó una cuenta administrativa
+ni se validó SMTP. La siguiente comprobación pendiente es acceder a
+`https://xitle.encit.unam.mx` y confirmar la respuesta de OJS/instalador
+antes de autorizar cualquier otro servicio.
