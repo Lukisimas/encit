@@ -1678,3 +1678,25 @@ La configuración reportada concede lectura del código de aplicación y escritu
 La autorización efectiva del Container Registry todavía debe comprobarse mediante una nueva ejecución del job persistente `revista-xitle`. La prueba autorizada se limita a completar build, smoke tests, publicación de la imagen y archivo de `release-manifest.json`; no incluye despliegue ni cambios en OJS TEST o PROD.
 
 No se documenta todavía un push exitoso, un digest OCI nuevo ni un manifiesto archivado. No se han compartido registros posteriores al cambio de permisos que permitan confirmar que Gitea acepta la escritura de la cuenta `jenkins`.
+
+## 52. Publicación exitosa de imagen OJS y manifiesto desde Jenkins
+
+**Fecha:** 3 de diciembre de 2026.
+
+Después de incorporar la cuenta técnica `jenkins` a la organización Gitea `encit` y asignarle el equipo `registry-publishers` con permiso de escritura en Paquetes para `encit/revista`, se ejecutó nuevamente el job persistente `revista-xitle`.
+
+Jenkins terminó con resultado **SUCCESS**. La salida reportó:
+
+- Commit de aplicación: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Imagen publicada: `git.infra.encit.unam.mx/encit/revista:21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Digest OCI: `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- `release-manifest.json`: archivado como artefacto de Jenkins.
+- Fingerprint del artefacto: generado.
+
+**Resultado:** la ejecución confirma que la cuenta `jenkins` pudo completar la publicación de la imagen en el Container Registry de Gitea y que Jenkins archivó el manifiesto de liberación. Queda resuelto el rechazo previo `unauthorized: reqPackageAccess` para esta ejecución.
+
+Al final de la consola también apareció el mensaje informativo `[Gitea] do not publish assets due to source being no GiteaSCMSource`. No cambió el resultado del pipeline: Jenkins terminó en `SUCCESS` y la etapa reportó explícitamente el archivado del manifiesto y la generación del fingerprint.
+
+### Alcance
+
+Esta ejecución corresponde a construcción, pruebas de humo, publicación de imagen y archivado del manifiesto. No se reportó despliegue ni modificación de OJS TEST o PROD. El digest registrado identifica el artefacto publicado; no implica que se haya descargado o desplegado en producción.
