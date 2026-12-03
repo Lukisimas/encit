@@ -1,8 +1,8 @@
 # Diseño de CI/CD para Revista Xitle (OJS)
 
 **Fecha:** 26 de noviembre de 2026  
-**Estado:** diseño propuesto; todavía no es un pipeline ejecutable  
-**Rama:** `docs/storage-xitle-hostnames`
+**Estado:** diseño inicial y evolución del pipeline; consultar las secciones 67 y posteriores para el estado de implementación documentado al 3 de diciembre de 2026.  
+**Rama de origen:** `docs/storage-xitle-hostnames` (integrada en `main` mediante el PR #1).
 
 ## 1. Objetivo y principios
 
@@ -2151,3 +2151,62 @@ proxy pueda alcanzar OJS.
 Nginx, redes Docker, DNS, firewall ni Compose; tampoco se reiniciaron
 contenedores. Los servicios `worker` y `scheduler` continúan sin
 autorización de inicio y no deben arrancarse durante este diagnóstico.
+
+
+## 67. Evolución del pipeline Jenkins: publicación de imagen OJS por digest (2–3-dic-2026)
+
+Esta sección actualiza el diseño inicial con los cambios efectivamente versionados en el repositorio maestro Gitea `encit/encit-infrastructure` y el resultado reportado del job Jenkins `revista-xitle`. La fuente operativa del Jenkinsfile y de los manifiestos Compose es Gitea; este documento GitHub registra la evidencia y no sustituye esos archivos.
+
+### Commits de infraestructura registrados
+
+Los siguientes commits forman la secuencia observada en la rama `main` de Gitea `encit/encit-infrastructure`:
+
+| Commit | Cambio |
+|---|---|
+| `38537b1fe16d2416c596c72e16f16ef9b81d4992` | Alineó las referencias de imagen de DEV y TEST con la variable única `OJS_IMAGE`, eliminando la composición de `REGISTRY` + `IMAGE_TAG`. |
+| `4d229639c919503ec33747fa79db93af98a244ef` | Replanteó el contrato PROD y el Jenkinsfile: pipeline limitado a `main`, checkout independiente del repositorio de aplicación, build, smoke tests, publicación, recuperación del digest y archivo del manifiesto de release. |
+| `5732e104299b9ddcbd55e0c23045edac00290611` | Corrigió la validación literal de `ARG OJS_VERSION=3.5.0-6` para evitar el problema de compilación/validación Groovy observado. |
+| `ff4f644a5e0ac1f4b680ae01bb1923dc71b2814e` | Ajustó la detección de rama en Jenkins multibranch mediante `env.GIT_BRANCH`, aceptando `main` y `origin/main`. |
+| `82f5ae5290e30e8f9f70d85de37f650d51843a68` | Cambió la credencial de lectura del checkout de aplicación a `gitea-jenkins-app-read`. |
+| `f83f0e64ecab8ecdfd104fbf713bc8c723883ccf` | Actualizó la referencia de imagen del contrato PROD al digest publicado por el pipeline. |
+
+La rama `main` del repositorio maestro quedó en el commit `f83f0e6` y el checkout local reportado estaba sincronizado con `origin/main`. Los IDs de credenciales se documentan sólo como identificadores; no se registran sus valores.
+
+### Comportamiento del Jenkinsfile versionado
+
+El pipeline dejó de implementar el flujo propuesto originalmente de despliegues automáticos DEV/TEST/PROD por ramas. La versión documentada construye y publica desde `main`; no despliega servicios en los hosts.
+
+Sus etapas principales son:
+
+1. Rechazar ramas distintas de `main` (con detección compatible con el nombre de rama que entrega Jenkins multibranch).
+2. Verificar Docker CLI y daemon.
+3. Hacer checkout independiente de Gitea `encit/revista`, rama `main`, usando la credencial de sólo lectura `gitea-jenkins-app-read`.
+4. Validar la presencia de Dockerfile e INI PHP y la versión declarada `OJS_VERSION=3.5.0-6`.
+5. Construir la imagen usando el árbol del repositorio de aplicación como contexto.
+6. Ejecutar smoke tests de imagen: versión PHP, presencia de `config.TEMPLATE.inc.php` y directorio `/var/ojs-files`.
+7. Autenticarse al Container Registry con la credencial `gitea-registry`, configuración Docker temporal y envío de contraseña por entrada estándar.
+8. Publicar y volver a descargar la imagen etiquetada con el SHA del commit de aplicación; inspeccionar y validar el digest del repositorio esperado.
+9. Generar `release-manifest.json` con repositorio/rama/commit de aplicación, repositorio/tag/digest de imagen y número de build Jenkins; archivarlo con fingerprint.
+
+El manifiesto de release es la evidencia prevista para relacionar el artefacto con el commit fuente. En la evidencia compartida para esta actualización no se incluyó su contenido, por lo que no se fija aquí el SHA exacto de aplicación consumido por ese build.
+
+### Contrato de imagen y Compose PROD
+
+La imagen se publica bajo el namespace institucional:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+El commit `f83f0e6` actualizó `repos/revista/deploy/production/.env.example` para fijar ese digest en `OJS_IMAGE`. El Compose PROD mantiene MariaDB `11.8.9` fijada por digest, monta `config.inc.php` en sólo lectura y mantiene los directorios persistentes de archivos y datos públicos en `/data/encit/data/revista/prod/{files,public}`. El worker y scheduler se conectan únicamente a la red interna `ojs_internal`; no se conectan a `encit_prod_edge`.
+
+La referencia anterior del archivo de ejemplo PROD fue sustituida por el digest anterior. No debe confundirse la actualización del contrato versionado con una operación de despliegue: el pipeline no ejecuta Compose en TEST ni PROD.
+
+### Resultado observado y límites
+
+El usuario reportó el job Jenkins `revista-xitle` con resultado `SUCCESS`. El job completó las fases de build, smoke tests, push, pull, inspección del digest y archivo del manifiesto. El digest resultante coincide con el fijado posteriormente en el contrato PROD: `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+
+No se dispone en esta evidencia del log íntegro ni del contenido del manifiesto para atribuir ese build a un SHA específico del Jenkinsfile o del repositorio de aplicación. Por ello, se documenta el resultado del job y el digest observado, sin inferir esos identificadores.
+
+**Separación de responsabilidades:** este pipeline construye y publica un artefacto; no despliega OJS, no inicia/recrea contenedores, no ejecuta migraciones de base de datos y no otorga aprobación para cambios operativos. La descarga posterior de la imagen en PROD y las operaciones de instalación se registran en las secciones posteriores de este documento y en la documentación de validación correspondiente.
+
