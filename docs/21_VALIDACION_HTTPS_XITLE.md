@@ -13,7 +13,7 @@ Después de la emisión real del certificado Let's Encrypt mediante HTTP-01 webr
 - Compose publica TCP/80 y TCP/443.
 - El proxy monta `./letsencrypt` en `/etc/letsencrypt` como sólo lectura.
 - El vhost conserva la ruta `/.well-known/acme-challenge/` por HTTP, redirige el resto de HTTP a HTTPS y configura TLS 1.2/1.3.
-- HTTPS devuelve temporalmente HTTP 503 con `Cache-Control: no-store`, porque OJS aún no está desplegado.
+- HTTPS devolvía temporalmente HTTP 503 con `Cache-Control: no-store`, inicialmente porque OJS aún no estaba desplegado.
 - Se crearon respaldos de los dos archivos de configuración anteriores con sufijo `20261201-141206`.
 
 Antes de recrear el servicio se comprobó que `fullchain.pem` y `privkey.pem` existían y no estaban vacíos. `docker compose config --quiet` terminó correctamente. La validación de Nginx se ejecutó en un contenedor efímero, aislado con `--network none`, y devolvió `syntax is ok` y `test is successful`.
@@ -50,17 +50,16 @@ Desde la estación externa del administrador, origen `10.17.82.52`, se reportó:
 
 ## Conclusión
 
-Quedan validados el DNS A público, la llegada externa de TCP/443, la redirección HTTP→HTTPS y la presentación del certificado público con cadena de confianza aceptada por el cliente externo. El estado HTTP 503 es intencional y representa que el proxy HTTPS está activo, pero el sitio de aplicación todavía no está disponible.
+Quedan validados el DNS A público, la llegada externa de TCP/443, la redirección HTTP→HTTPS y la presentación del certificado público con cadena de confianza aceptada por el cliente externo. El estado HTTP 503 fue inicialmente intencional, mientras el sitio de aplicación no estaba disponible.
 
 La publicación de listeners Docker en `[::]` no demuestra conectividad IPv6 pública; esta no se probó.
 
 ## Alcance y pendientes
 
-- Se inició exclusivamente el proxy. No se iniciaron OJS ni MariaDB.
-- No se modificaron DNS, OPNsense, NAT ni reglas de firewall durante esta etapa.
+- En la etapa inicial se inició exclusivamente el proxy. No se iniciaron OJS ni MariaDB.
+- No se modificaron DNS, OPNsense, NAT ni reglas de firewall durante esa etapa.
 - La ruta HTTP-01 webroot y la emisión real del certificado están documentadas en `docs/14_CERTBOT_XITLE_BOOTSTRAP.md`.
 - No se ha ejecutado `certbot renew --dry-run` ni se ha instalado automatización de renovación/recarga de Nginx.
-- No se ha validado el upstream OJS ni una instalación de OJS en producción.
 
 ## Diagnóstico del 503 después del inicio de OJS web (3-dic-2026)
 
@@ -76,8 +75,14 @@ Comprobaciones de sólo lectura realizadas desde el host de producción:
 - Solicitud HTTP al propio proxy por loopback con `Host: xitle.encit.unam.mx`: `301`.
 - Solicitud HTTPS al propio proxy por loopback para `xitle.encit.unam.mx`: `503`.
 
+La inspección de la configuración efectiva mediante `nginx -T` identificó la causa directa:
+
+- El bloque TLS para `server_name xitle.encit.unam.mx` contiene `location /` con `return 503;` (línea 184 de la salida inspeccionada).
+- El comentario de ese bloque aún dice que OJS no está desplegado, aunque el servicio `web` ya fue iniciado.
+- El bloque HTTP sólo redirige a HTTPS; por ello el acceso público termina en el bloque TLS que devuelve el 503 explícitamente.
+
 ## Conclusión y alcance del diagnóstico
 
-Las pruebas confirman que OJS responde localmente y que el proxy resuelve y alcanza el upstream por HTTP. El listener HTTP del proxy redirige a HTTPS, mientras que el bloque HTTPS sigue devolviendo 503. Por tanto, el fallo no se explica por una ausencia de resolución DNS Docker ni por falta de conectividad HTTP básica entre el proxy y OJS. La causa específica dentro de la configuración/ruta HTTPS de Nginx aún no está identificada.
+La resolución Docker y la conectividad HTTP básica entre proxy y OJS funcionan. El 503 no es un error de conexión al upstream: es una respuesta estática configurada explícitamente en el bloque HTTPS de Xitle. La causa quedó identificada, pero todavía no se ha modificado el vhost ni se ha recargado Nginx.
 
 No se modificaron configuraciones, redes, DNS, firewall ni servicios durante este diagnóstico. No se iniciaron `worker` ni `scheduler`; tampoco se ejecutó el instalador OJS ni se creó una cuenta administradora.
