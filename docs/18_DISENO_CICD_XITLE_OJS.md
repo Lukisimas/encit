@@ -1759,7 +1759,7 @@ Después de desplegar la imagen en TEST y recibir la confirmación del administr
 ### Configuración de PROD conocida
 
 - Host: `produccion`, VLAN 51, dirección `10.129.101.2`.
-- Proyecto Compose operativo previsto: `/srv/encit/platform/production/repos/revista` (confirmar ruta efectiva antes de operar).
+- Ruta efectiva del proyecto Compose en el host: pendiente de confirmar antes de operar.
 - Compose versionado en Gitea: `repos/revista/deploy/production/docker-compose.yml`.
 - Plantilla versionada: `repos/revista/deploy/production/.env.example`.
 - Directorios persistentes previstos para MariaDB, configuración y caché: `/srv/encit/data/revista/prod/{mariadb,config,cache}`.
