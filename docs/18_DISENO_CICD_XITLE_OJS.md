@@ -1547,3 +1547,43 @@ Antes de cambiar otra vez el Jenkinsfile o generar tokens, se debe comprobar en 
 - No se modificó OJS TEST ni PROD.
 
 Este intento confirma el avance de las etapas iniciales, pero no valida todavía el acceso de lectura de la cuenta técnica al repositorio privado ni la construcción/publicación de la imagen. Esta documentación no modifica ni sincroniza el repositorio operativo Gitea.
+
+
+## 48. Ejecución Jenkins: checkout, build y smoke tests correctos; fallo durante publicación al Registry
+
+**Fecha:** 3 de diciembre de 2026.
+
+En un nuevo intento del job `revista-xitle`, el administrador compartió la salida de las etapas finales. La ejecución avanzó más allá de los bloqueos de checkout y del guard de rama registrados anteriormente.
+
+### Resultados observados
+
+- El pipeline llegó a ejecutar la imagen `git.infra.encit.unam.mx/encit/revista:21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- El smoke test `php -v` respondió con PHP 8.3.37.
+- Las comprobaciones de existencia de `/var/www/html/config.TEMPLATE.inc.php` y del directorio `/var/ojs-files` terminaron sin error.
+- La etapa `Publish image and archive release manifest` inició el bloque de credenciales del Registry.
+- Docker mostró `Login Succeeded` y comenzó el envío al repositorio `git.infra.encit.unam.mx/encit/revista`.
+
+### Fallo observado y diagnóstico pendiente
+
+En la salida compartida aparece:
+
+```text
+unauthorized: reqPackageAccess
+Login Succeeded
+The push refers to repository [git.infra.encit.unam.mx/encit/revista]
+...
+ERROR: script returned exit code 1
+```
+
+El fragmento termina mientras Docker prepara/espera capas y no incluye el mensaje final emitido por `docker push`. Por tanto, se registra un fallo en la etapa de publicación, con una señal de autorización `reqPackageAccess`, pero todavía no se determina si el rechazo corresponde a permisos de escritura del paquete, a la asociación del paquete con el repositorio/propietario o a otra operación de la etapa. El mensaje `Login Succeeded` por sí solo no demuestra que la cuenta tenga autorización para publicar en ese namespace.
+
+Para cerrar el diagnóstico se necesita la continuación íntegra de la consola desde `The push refers to repository` hasta el primer error final de Docker/Jenkins. No compartir tokens, contraseñas ni archivos de configuración.
+
+### Resultado y límites
+
+- Checkout de la aplicación, validaciones previas, build y smoke tests llegaron a completarse.
+- La publicación no quedó confirmada; no se dispone de digest OCI ni de evidencia de que el manifiesto `release-manifest.json` se haya archivado.
+- El build terminó en estado `FAILURE`.
+- No se ejecutó despliegue ni se modificó OJS TEST o PROD.
+
+El aviso de Docker sobre almacenamiento de credenciales en un `config.json` temporal es una advertencia del cliente Docker; el fragmento no permite verificar la limpieza posterior del directorio temporal. Esta documentación registra sólo los resultados visibles y no modifica ni sincroniza el repositorio operativo Gitea.
