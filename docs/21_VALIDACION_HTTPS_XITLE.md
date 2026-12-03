@@ -241,3 +241,15 @@ Laravel reportó:
 **Conclusión:** el bootstrap real de OJS configura Laravel con los parámetros esperados y la conexión Laravel autentica correctamente desde el contenedor web. Esto descarta, para esta ejecución de diagnóstico, que Laravel esté usando un host, usuario, base o contraseña ausentes/distintos, y confirma que el fallo anterior no se reproduce al inicializar el bootstrap y consultar la base. La causa del rechazo registrado durante el POST del instalador sigue pendiente; todavía no se ha reproducido el contexto exacto de esa petición.
 
 No se imprimieron secretos ni se modificaron archivos, credenciales, permisos, datos o servicios. No se reenvió el formulario ni se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+## Ejecución de SET time_zone mediante Laravel DB::statement (3-dic-2026)
+
+Con el bootstrap real de OJS inicializado dentro del contenedor `web`, se ejecutó la sentencia usada por el instalador a través de `Illuminate\\Support\\Facades\\DB::statement()`:
+
+```sql
+SET time_zone = '-06:00'
+```
+
+Resultado: `Laravel DB::statement SET time_zone=OK`.
+
+La operación se realizó en una sesión SQL de diagnóstico y no envió el formulario de instalación ni modificó el esquema OJS. Junto con la consulta anterior mediante la conexión Laravel, confirma que el bootstrap y la conexión efectiva ejecutan correctamente esta sentencia en una prueba independiente. El error de autenticación registrado durante las peticiones POST del instalador no se ha reproducido; su causa permanece pendiente de identificar. No se modificaron archivos, credenciales, datos ni servicios.
