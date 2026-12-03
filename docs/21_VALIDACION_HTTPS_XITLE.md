@@ -171,3 +171,14 @@ usando TCP a `127.0.0.1`, usuario `ojs` y la contraseña tomada de `MARIADB_PASS
 **Conclusión acotada:** la contraseña de `MARIADB_PASSWORD` permite autenticar al usuario `ojs` desde el propio contenedor MariaDB y seleccionar la base `ojs`. Esto no valida todavía la misma autenticación desde el contenedor web ni confirma que la contraseña almacenada en `config.inc.php` coincida con el valor efectivo del entorno.
 
 No se modificaron contraseñas, usuarios, permisos, datos ni servicios. La instalación no se ha completado; no se debe volver a enviar el formulario hasta comparar de forma segura la configuración de conexión que OJS utiliza con el valor del entorno y probar la autenticación desde el contenedor web sin revelar secretos. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+
+## Validación de conexión desde OJS y estado del esquema tras el error (3-dic-2026)
+
+El administrador ejecutó una prueba de sólo lectura desde el contenedor `web`, usando los parámetros de `/var/www/html/config.inc.php` y PHP `mysqli`. La conexión a `db` y la base `ojs` fue exitosa; `SELECT CURRENT_USER()` devolvió `ojs@%`.
+
+También consultó `information_schema.tables` desde MariaDB, filtrando por la base actual `ojs`. El resultado fue `0` tablas; las comprobaciones de las tablas `versions`, `journals` y `users` devolvieron `NULL` porque no existe ninguna tabla.
+
+**Conclusión:** la credencial almacenada en la configuración de OJS autentica correctamente desde el contenedor web, y la base de datos sigue vacía. El intento fallido del instalador no creó el esquema ni dejó tablas parciales. La causa del rechazo observado durante el envío del formulario sigue sin identificarse; la prueba directa con `mysqli` no reproduce todavía el mismo flujo de conexión del instalador.
+
+No se modificaron credenciales, permisos, datos ni servicios. No se debe reenviar el formulario hasta aislar la diferencia entre la conexión directa de PHP y la conexión iniciada por el instalador. Los servicios `worker` y `scheduler` permanecen detenidos.
