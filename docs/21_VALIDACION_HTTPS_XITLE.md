@@ -353,10 +353,12 @@ Tras iniciar exclusivamente los servicios `db` y `web` (sin iniciar `worker` ni 
 La prueba confirma que las credenciales de la configuración OJS autentican contra la instancia MariaDB recién inicializada y que la operación SQL que había fallado durante el instalador funciona desde el contenedor web. La instalación OJS todavía no se ha reintentado; este resultado no demuestra por sí solo que el formulario de instalación haya concluido.
 
 
-## Corrección del nombre de host de MariaDB y estado de instalación (3-dic-2026)
+## Aclaración del hostname MariaDB y estado del instalador (3-dic-2026)
 
-El administrador aclaró que el nombre de servidor/host de base de datos correcto es `bd`, no `db`. Las menciones anteriores a `db` como hostname deben leerse como una referencia incorrecta al nombre del servidor; el nombre del servicio Compose puede seguir siendo `db` y no debe confundirse con el hostname configurado para la conexión de OJS.
+El administrador corrigió la aclaración previa: el hostname correcto de MariaDB desde OJS es `db`, coincidente con el nombre del servicio Compose. La mención anterior a `bd` fue errónea y queda rectificada; no se requiere alias DNS adicional ni cambio del nombre del servicio.
 
-El administrador informó que la instalación OJS ya se encuentra en ejecución. Por tanto, el diagnóstico anterior del error de zona horaria queda como antecedente histórico y no debe interpretarse como el estado actual del proceso. Aún no se registra aquí el resultado final de la instalación ni la creación/verificación de la cuenta administradora.
+El administrador informó que el instalador continuó y luego devolvió un timeout. Tras revisar el hostname, confirmó que `db` es el nombre correcto. El envío posterior volvió a mostrar el error SQLSTATE `HY000` / código `1045`: acceso denegado para `ojs` desde `172.19.0.3`, con conexión Laravel `mysql`, host `db`, base `ojs`, durante `SET time_zone = '-06:00'`.
 
-Estado de servicios previamente confirmado: MariaDB `db` saludable y OJS `web` iniciado; `worker` y `scheduler` permanecen detenidos.
+La IP `172.19.0.3` corresponde al origen reportado por MariaDB para la conexión del contenedor web; el mensaje no indica un fallo de resolución del hostname. Las pruebas independientes anteriores desde `web`, usando los parámetros de `config.inc.php`, sí autenticaron como `ojs@%` y ejecutaron `SET time_zone`. Sin embargo, el código de `PKPInstall::preInstall()` reemplaza la configuración Laravel con los parámetros recibidos del formulario antes de ejecutar esa sentencia. Por tanto, el valor de `databasePassword` recibido en el POST sigue siendo el principal punto pendiente de contrastar. No se ha demostrado todavía la causa exacta.
+
+No se debe cambiar el hostname ni reinicializar otra vez MariaDB por este síntoma. La instalación no está confirmada como completada; no se ha verificado la creación de la cuenta administradora. `worker` y `scheduler` permanecen detenidos.
