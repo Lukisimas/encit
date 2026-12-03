@@ -1373,3 +1373,32 @@ La salida de `git push origin main` confirmó la actualización remota de `38537
 - La publicación en Gitea no modifica ni sincroniza automáticamente este PR de documentación de GitHub.
 
 Este hito cierra la revisión y publicación de los tres cambios operativos autorizados. El siguiente paso continúa siendo configurar el job persistente de Jenkins desde SCM y verificar su configuración antes de ejecutar el pipeline de build/publicación; no incluye despliegue.
+
+## 43. Configuración inicial del job Jenkins y revisión de credenciales
+
+**Fecha:** 2 de diciembre de 2026.
+
+El administrador avanzó en la interfaz de Jenkins con la configuración del job persistente `revista-xitle`, de tipo Pipeline desde SCM. En la configuración del repositorio de infraestructura indicó:
+
+- Repository URL: `https://git.infra.encit.unam.mx/encit/encit-infrastructure.git`.
+- Credencial SCM creada/seleccionada: `gitea-infrastructure-read`, de tipo Gitea Personal Access Token, destinada a lectura del repositorio de infraestructura. El token no se incorpora a esta documentación.
+- Rama: `*/main`.
+- Script Path: `repos/revista/ci/Jenkinsfile`.
+- Jenkins no mostró errores al validar/consultar la configuración SCM.
+- Se indicó configurar la retención del job en 30 builds y 30 builds con artefactos.
+
+### Credenciales observadas en Jenkins
+
+En la consulta de credenciales, el administrador reportó los siguientes registros:
+
+- `gitea-jenkins-token`, ámbito Global, descripción «Token API Gitea - cuenta técnica Jenkins ENCiT».
+- `gitea-jenkins-api`, ámbito Global, descripción «Token API Gitea - integración Jenkins».
+
+Los identificadores son distintos y no deben tratarse como intercambiables sin revisar el Jenkinsfile y el tipo/alcance efectivo de cada credencial. La lista compartida no mostró `gitea-registry`, que es el ID esperado por el Jenkinsfile para autenticación del Registry; su existencia y tipo quedan pendientes de confirmar o crear con autorización y secreto suministrado directamente en Jenkins. No se documentan valores secretos.
+
+### Estado y límites
+
+La evidencia compartida confirma que Jenkins no mostró errores en la configuración SCM y que se configuró la retención indicada. No se registra todavía como verificado que el job se haya guardado correctamente, que el agente Docker esté disponible para este job ni que las credenciales requeridas por el Jenkinsfile estén completas. No se ha ejecutado el pipeline, no se ha publicado una imagen nueva y no se ha modificado OJS TEST ni PROD.
+
+La siguiente comprobación es confirmar el estado del job guardado y resolver la credencial `gitea-registry` antes de cualquier ejecución. La primera ejecución seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto; no incluye despliegue.
+
