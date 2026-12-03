@@ -1402,3 +1402,32 @@ La evidencia compartida confirma que Jenkins no mostró errores en la configurac
 
 La siguiente comprobación es revisar el tipo/binding usado por el Jenkinsfile para `gitea-registry` y el tipo de la credencial `gitea-jenkins-token`, para decidir si se puede reutilizar de forma segura o si debe crearse una credencial específica. No ejecutar el pipeline hasta resolverlo. La primera ejecución seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto; no incluye despliegue.
 
+## 44. Corrección y actualización de credenciales Jenkins para las dos cuentas Gitea
+
+**Fecha:** 2 de diciembre de 2026.
+
+Se aclaró que en Gitea existen dos cuentas diferenciadas: `gitea` y `jenkins`. Los tokens y su uso son los siguientes:
+
+| Cuenta Gitea | Token | Uso |
+|---|---|---|
+| `gitea` | `gitea-infrastructure-read` | Lectura del repositorio `encit/encit-infrastructure` para cargar el Jenkinsfile desde SCM |
+| `jenkins` | `jenkins-encit-integration` | Lectura del repositorio privado `encit/revista` durante el checkout de la aplicación |
+| `jenkins` | `jenkins-encit-registry` | Autenticación en el Container Registry para publicar y descargar la imagen |
+
+El administrador confirmó que el token `jenkins-encit-registry` tiene los permisos `read:misc`, `write:package`, `read:repository` y `read:user`. Aclaró que Gitea no permite editar los permisos del token y que los permisos de escritura incluyen lectura; por tanto, no se generó otro token ni se modificaron sus permisos.
+
+### Credenciales registradas en Jenkins
+
+El administrador confirmó que Jenkins guardó correctamente las siguientes credenciales, con los IDs requeridos por el Jenkinsfile:
+
+- `gitea-jenkins-token`: tipo **Secret text**, actualizado con el token `jenkins-encit-integration` de la cuenta Gitea `jenkins`. Se conserva el ID porque el Jenkinsfile lo usa para el checkout de `https://git.infra.encit.unam.mx/encit/revista.git`.
+- `gitea-registry`: tipo **Username with password**, con username `jenkins` y el token `jenkins-encit-registry` como password. Se usa para el binding `usernamePassword` del paso de publicación y descarga del Registry.
+- `gitea-infrastructure-read`: permanece como credencial independiente para el checkout SCM del repositorio de infraestructura con la cuenta Gitea `gitea`.
+
+No se copiaron tokens ni contraseñas a esta documentación.
+
+### Estado y límites
+
+La actualización de las dos credenciales de Jenkins fue confirmada por el administrador. Esto resuelve los IDs y tipos de credencial requeridos por el Jenkinsfile. No demuestra todavía que el job `revista-xitle` se haya guardado, que su agente Docker esté disponible ni que el pipeline se ejecute correctamente.
+
+No se ha ejecutado ningún build, no se ha publicado una imagen nueva y no se han modificado OJS TEST ni PROD. La información anterior de la sección 43 sobre la ausencia de `gitea-registry` y la revisión pendiente de los tipos de credencial queda superada por esta actualización. Antes de ejecutar el pipeline se debe confirmar el estado guardado del job y su configuración SCM; la ejecución autorizada seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto, sin despliegue.
