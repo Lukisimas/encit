@@ -1949,7 +1949,7 @@ git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c
 
 El administrador autorizó expresamente descargar únicamente esa imagen en el host `produccion`, para disponer del template oficial `config.TEMPLATE.inc.php` y continuar la preparación de la configuración inicial.
 
-**Al momento de esta documentación, la autorización está concedida, pero la descarga aún no está confirmada.** No se registra como realizada hasta recibir la salida del host.
+**Descarga confirmada en `produccion` el 3 de diciembre de 2026.** `docker pull` terminó correctamente y el registro reportó `Status: Downloaded newer image` junto con el digest esperado `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`. La descarga no inició contenedores de servicio ni modificó la base de datos.
 
 ### Alcance y límites
 
