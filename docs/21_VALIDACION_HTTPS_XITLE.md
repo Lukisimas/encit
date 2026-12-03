@@ -422,3 +422,21 @@ Se creó un directorio MariaDB nuevo en la ruta persistente habitual, con UID/GI
 A continuación, el administrador inició exclusivamente `db`. Docker reportó el contenedor `encit-revista-prod-db-1` como iniciado y la comprobación posterior de salud devolvió `healthy`. Después se inició exclusivamente `web`, cuyo contenedor `encit-revista-prod-web-1` fue reportado como iniciado.
 
 **Estado al cierre:** MariaDB está saludable y OJS web está iniciado sobre la base de datos recién inicializada. La instalación OJS debe retomarse desde el asistente; todavía no se ha confirmado que el formulario concluya ni que se haya creado la cuenta administradora. No se iniciaron `worker` ni `scheduler`. Se conservaron `config.inc.php`, `files`, `public` y `cache`; no se reconstruyó ni publicó una imagen nueva.
+
+## Instalación OJS PROD completada y acceso administrativo validado (3-dic-2026)
+
+El administrador confirmó que el asistente de instalación de OJS terminó correctamente y que pudo iniciar sesión en el sitio público de Xitle con las credenciales administrativas creadas durante la instalación:
+
+`https://xitle.encit.unam.mx/index.php/index/es/login`
+
+La confirmación posterior del administrador es que el acceso autenticado funciona correctamente. Este resultado valida el funcionamiento de la aplicación web y el acceso al panel mediante la cuenta administrativa. No se documentan el nombre de usuario, la contraseña ni el contenido de `config.inc.php`.
+
+Después de completar el instalador, OJS indicó que no podía reescribir automáticamente el archivo de configuración. El administrador aplicó el contenido final generado por el instalador en el archivo persistente `/srv/encit/data/revista/prod/config/config.inc.php` y recreó exclusivamente el servicio `web` con Compose (`--no-deps --force-recreate web`) para que el contenedor tomara el archivo actualizado. Docker reportó:
+
+```text
+[+] up 1/1
+ ✔ Container encit-revista-prod-web-1 Started
+```
+
+**Estado confirmado:** instalación OJS PROD completada; inicio de sesión administrativo exitoso; servicio `web` iniciado tras aplicar la configuración final. Los servicios `worker` y `scheduler` no se han iniciado y permanecen fuera del alcance de esta validación. No se reconstruyó ni publicó una imagen nueva.
+
