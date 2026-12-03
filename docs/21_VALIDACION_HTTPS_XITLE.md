@@ -364,17 +364,33 @@ La IP `172.19.0.3` corresponde al origen reportado por MariaDB para la conexión
 No se debe cambiar el hostname ni reinicializar otra vez MariaDB por este síntoma. La instalación no está confirmada como completada; no se ha verificado la creación de la cuenta administradora. `worker` y `scheduler` permanecen detenidos.
 
 
-## Diagnóstico de límite del campo de contraseña en el instalador OJS PROD (3-dic-2026)
+## Diagnóstico y resolución del límite del campo de contraseña del instalador OJS PROD (3-dic-2026)
 
 Se comparó la longitud del valor de `MARIADB_PASSWORD` en el archivo `.env` de PROD con la definición del campo de contraseña del formulario OJS:
 
-- La longitud reportada por `awk` para `MARIADB_PASSWORD` fue de **64 caracteres**. El valor no se imprimió ni se incorporó a la documentación.
+- La longitud reportada para `MARIADB_PASSWORD` era de **64 caracteres**. El valor no se imprimió ni se incorporó a la documentación.
 - `/var/www/html/lib/pkp/templates/install/install.tpl` define el campo `databasePassword` con `maxlength="60"`.
 - `InstallForm::readInputData()` incluye `databasePassword` entre las variables leídas desde el formulario.
-- `PKPInstall::preInstall()` construye la configuración de conexión Laravel con el valor recibido en `getParam('databasePassword')`; el instalador no toma automáticamente ese valor desde la variable de entorno `MARIADB_PASSWORD`.
+- `PKPInstall::preInstall()` construye la conexión Laravel con el valor recibido en `getParam('databasePassword')`; el instalador no toma automáticamente la variable `MARIADB_PASSWORD` del entorno.
 
-**Causa identificada:** el formulario no permite introducir los 64 caracteres completos en condiciones normales porque su atributo HTML `maxlength` limita la entrada a 60. Esto explica la diferencia entre las pruebas de conexión directa —que usan la contraseña completa almacenada en `config.inc.php`— y el POST del instalador, que utiliza el valor introducido en el campo. La evidencia apunta a que el POST estaba enviando una contraseña truncada, lo que produce el rechazo de autenticación MariaDB (SQLSTATE `HY000`, error `1045`).
+El límite HTML de 60 caracteres explica por qué una contraseña de 64 caracteres podía truncarse al introducirla en el formulario y producir el rechazo MariaDB 1045. Se consideraron dos alternativas: modificar el template upstream para ampliar el límite o ajustar la contraseña de la cuenta de aplicación. Se decidió conservar el template original de OJS y utilizar una contraseña de **60 caracteres**, evitando una modificación de código y la necesidad de reconstruir/publicar otra imagen.
 
-El administrador autorizó corregir el límite del campo en el repositorio Gitea `encit/revista`, cambiando únicamente `maxlength="60"` por `maxlength="128"` en `lib/pkp/templates/install/install.tpl`. La autorización incluye preparar y verificar el cambio local, pero no hacer commit ni push, construir/publicar una imagen ni desplegarla en PROD. Esas etapas requieren autorización posterior.
+### Rotación de la contraseña de aplicación y validación
 
-Al registrar este diagnóstico, la corrección todavía está pendiente de aplicación y verificación en el checkout Gitea. No se ha reenviado el formulario ni se han modificado credenciales o datos MariaDB. `worker` y `scheduler` permanecen detenidos.
+Con autorización expresa del administrador se generó una nueva contraseña aleatoria hexadecimal de 60 caracteres y se sincronizó en los tres puntos necesarios:
+
+- Contraseña de la cuenta MariaDB `'ojs'@'%'`.
+- Variable `MARIADB_PASSWORD` del archivo PROD `/srv/encit/apps/revista/prod/.env`.
+- Parámetro `[database] password` de `/srv/encit/data/revista/prod/config/config.inc.php`.
+
+Se crearon respaldos protegidos de los dos archivos antes de modificarlos. No se documenta el valor de la contraseña. La comprobación posterior confirmó que `.env` y `config.inc.php` contienen el mismo valor y que su longitud es exactamente 60 caracteres.
+
+El administrador ejecutó después una prueba PHP desde el contenedor OJS `web`, leyendo la configuración efectiva de `config.inc.php`. Resultado:
+
+```text
+OK: autenticación OJS-MariaDB; ojs@% / ojs
+```
+
+**Conclusión:** la autenticación desde el contenedor web hacia MariaDB está validada con la nueva contraseña y la base `ojs`. La decisión final fue no modificar `install.tpl`, no reconstruir ni publicar otra imagen y no recrear/reiniciar los contenedores por esta rotación. La sincronización de archivos y la autenticación directa están confirmadas; todavía no se ha confirmado que el formulario de instalación haya concluido ni que se haya creado la cuenta administradora.
+
+No se imprimieron ni documentaron contraseñas. No se iniciaron `worker` ni `scheduler`; permanecen detenidos.
