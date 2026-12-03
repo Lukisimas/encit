@@ -253,3 +253,15 @@ SET time_zone = '-06:00'
 Resultado: `Laravel DB::statement SET time_zone=OK`.
 
 La operación se realizó en una sesión SQL de diagnóstico y no envió el formulario de instalación ni modificó el esquema OJS. Junto con la consulta anterior mediante la conexión Laravel, confirma que el bootstrap y la conexión efectiva ejecutan correctamente esta sentencia en una prueba independiente. El error de autenticación registrado durante las peticiones POST del instalador no se ha reproducido; su causa permanece pendiente de identificar. No se modificaron archivos, credenciales, datos ni servicios.
+
+## Inspección del cargador de configuración y zona horaria del instalador (3-dic-2026)
+
+Se inspeccionó código fuente de sólo lectura dentro del contenedor `web`:
+
+- `PKPContainer::loadConfiguration()` construye `database.default` y `database.connections[driver]` a partir de `Config::getVar('database', ...)`, incluyendo host, nombre, usuario, puerto, socket y contraseña. No se localizó un `config/database.php` en la inspección anterior.
+- `PKPApplication::__construct()` inicializa el contenedor Laravel; `initializeLaravelContainer()` invoca la carga de configuración.
+- `PKPInstall::initializeDatabaseTimeZone()` calcula el offset de PHP, identifica la clase de conexión y ejecuta `DB::statement()`; el bloque captura `Exception` y convierte el fallo en el error de instalación mostrado.
+
+La inspección confirma que la conexión Laravel depende de los valores leídos por PKP desde `config.inc.php`. La prueba aislada ya validó la conexión y `SET time_zone` usando el bootstrap real. Todavía falta contrastar la carga de configuración y el ciclo de ejecución de una petición HTTP del instalador para explicar por qué los POST anteriores registraron un error de autenticación que no se reproduce en las pruebas independientes.
+
+No se modificaron archivos, configuración, credenciales, datos ni servicios; no se envió otra petición POST al instalador.
