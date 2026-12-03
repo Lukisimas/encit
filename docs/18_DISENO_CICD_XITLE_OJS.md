@@ -1922,3 +1922,42 @@ Parámetros SMTP incorporados; contraseña pendiente.
 Esto confirma la incorporación de los parámetros y que el archivo real conserva permisos `0600`, propietario y grupo `root:root`.
 
 No se generó `config.inc.php`, no se probó la autenticación SMTP ni el envío de mensajes, y no se inició ni modificó ningún servicio o contenedor en PROD. Antes de generar la configuración OJS deberá adaptarse/verificarse el generador para mapear los nombres de variables de PROD y los campos SMTP de OJS; la generación deberá esperar a que exista una credencial válida y se haya definido el mecanismo de autenticación admitido por la cuenta de Google Workspace.
+
+## 59. Descarga autorizada de imagen y cuenta SMTP temporal para la primera instalación PROD
+
+**Fecha:** 3 de diciembre de 2026.
+
+Para completar la primera instalación productiva de OJS 3.5.0-6, el administrador confirmó que el archivo local `/srv/encit/apps/revista/prod/.env` ya contiene los parámetros SMTP de una cuenta institucional temporal de Google Workspace. La cuenta definitiva `por_definir@encit.unam.mx` será incorporada posteriormente, cuando quede autorizada.
+
+### Configuración SMTP temporal reportada
+
+- Servidor: `smtp.gmail.com`.
+- Puerto: `587`.
+- Seguridad: TLS/STARTTLS.
+- Usuario y remitente temporal: `alan.gil@encit.unam.mx`.
+- Contraseña de aplicación: definida en el archivo local protegido; no se registra ni se reproduce en esta documentación.
+
+El administrador confirmó que el procedimiento de actualización terminó correctamente y conservó el archivo `.env` con propietario `root:root` y permisos `0600`. La disponibilidad efectiva de autenticación y envío SMTP todavía no se ha probado.
+
+### Imagen OJS y autorización
+
+Se confirmó en el entorno PROD la referencia inmutable:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+El administrador autorizó expresamente descargar únicamente esa imagen en el host `produccion`, para disponer del template oficial `config.TEMPLATE.inc.php` y continuar la preparación de la configuración inicial.
+
+**Al momento de esta documentación, la autorización está concedida, pero la descarga aún no está confirmada.** No se registra como realizada hasta recibir la salida del host.
+
+### Alcance y límites
+
+- La cuenta temporal sustituye provisionalmente a la cuenta prevista `por_definir@encit.unam.mx`; su reemplazo posterior requerirá actualizar la configuración SMTP de OJS.
+- No se documenta ni almacena ninguna contraseña de aplicación.
+- La autorización de descarga no incluye iniciar servicios, crear/inicializar MariaDB, generar `config.inc.php`, ejecutar el instalador OJS, crear cuentas administrativas ni efectuar migraciones.
+- No se han validado todavía autenticación SMTP ni envío de correo.
+- La imagen candidata es la misma referencia publicada por Jenkins y desplegada funcionalmente en TEST, según las secciones 52 y 53; su descarga en PROD no equivale a desplegar OJS.
+
+La primera instalación productiva continúa pendiente de preparar y validar la configuración OJS y de recibir autorización específica para iniciar los servicios.
+
