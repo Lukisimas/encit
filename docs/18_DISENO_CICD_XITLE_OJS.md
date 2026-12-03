@@ -1653,3 +1653,28 @@ Este hallazgo concreta la causa probable del rechazo `401` en `packages.reqPacka
 La opción de mínimo privilegio a evaluar es incorporar `jenkins` como miembro ordinario de `encit` y crear un equipo dedicado de publicación con permiso de escritura únicamente sobre `encit/revista`; después, asignar `jenkins` a ese equipo. No agregar la cuenta al equipo `Owners`. No se realizó ningún cambio en Gitea durante esta revisión.
 
 La aplicación de ese ajuste requiere autorización explícita del administrador. Hasta entonces no repetir el push ni modificar tokens, credenciales, Jenkins o servicios OJS. No se desplegó ni modificó OJS TEST o PROD.
+
+## 51. Equipo Gitea dedicado para publicación del Registry
+
+**Fecha:** 3 de diciembre de 2026.
+
+Después de la autorización del administrador para incorporar la cuenta técnica `jenkins` a la organización `encit` y asignarle permisos mínimos mediante un equipo dedicado, el administrador informó que creó/configuró el equipo `registry-publishers`, agregó la cuenta `jenkins` y asoció el repositorio `encit/revista`.
+
+La configuración reportada del equipo es:
+
+- Nombre: `registry-publishers`.
+- Descripción: publicación de imágenes de Revista Xitle.
+- Acceso a repositorios: específicos; se agregó únicamente `encit/revista`.
+- Código: Leer.
+- Paquetes: Escribir.
+- Incidencias, Pull Requests, Lanzamientos, Wiki, Proyectos y Acciones: sin acceso.
+- Acceso a wiki externa e incidencias externas: Leer.
+- No se concedió acceso administrativo ni permiso para crear repositorios.
+
+### Alcance y validación pendiente
+
+La configuración reportada concede lectura del código de aplicación y escritura de paquetes en el repositorio seleccionado, sin conceder escritura del código ni privilegios administrativos. Los permisos de lectura de wiki e incidencias externas no amplían el acceso a las secciones internas del repositorio.
+
+La autorización efectiva del Container Registry todavía debe comprobarse mediante una nueva ejecución del job persistente `revista-xitle`. La prueba autorizada se limita a completar build, smoke tests, publicación de la imagen y archivo de `release-manifest.json`; no incluye despliegue ni cambios en OJS TEST o PROD.
+
+No se documenta todavía un push exitoso, un digest OCI nuevo ni un manifiesto archivado. No se han compartido registros posteriores al cambio de permisos que permitan confirmar que Gitea acepta la escritura de la cuenta `jenkins`.
