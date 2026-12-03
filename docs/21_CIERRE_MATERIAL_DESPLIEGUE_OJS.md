@@ -12,7 +12,7 @@
 
 Registrar la revisión, actualización y commit local del material `deploy/` para OJS 3.5.0-6, manteniendo separados TEST y PROD, excluyendo secretos y respaldos, y describiendo el flujo de preparación inicial, instalación y operación posterior.
 
-Esta documentación no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall ni modificaciones de producción. Las validaciones estáticas no iniciaron servicios. El commit local de Gitea no equivale a publicación remota ni a despliegue.
+Esta documentación no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall ni modificaciones de producción. Las validaciones estáticas no iniciaron servicios. El push confirmado publica la rama de trabajo en Gitea, pero no equivale a integrar los cambios en `main` ni a desplegar.
 
 ## 2. Estado Git de Gitea
 
@@ -26,8 +26,8 @@ La rama local de trabajo se creó desde `origin/main`:
 - Commit local: `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`.
 - Mensaje: `Add OJS deployment material`.
 - El commit agrega exactamente cinco archivos, con 504 inserciones.
-- La comparación local reportada muestra la rama un commit adelante de `origin/main`.
-- El árbol de trabajo no muestra modificaciones pendientes de archivos versionados.
+- La rama quedó sincronizada con `origin/deploy/ojs-material-2026-12-03` después del push.
+- El estado local reportado no muestra diferencias entre la rama y su upstream; los seis respaldos `.bak-*` permanecen sin seguimiento y fuera del commit.
 
 El commit contiene:
 
@@ -37,7 +37,7 @@ El commit contiene:
 - `deploy/testing/.env.example`
 - `deploy/testing/compose.yaml`
 
-El push a Gitea no se ha realizado. La publicación remota queda pendiente de autorización expresa.
+El push a Gitea se confirmó el 3 de diciembre de 2026. La salida de `git ls-remote --heads origin deploy/ojs-material-2026-12-03` devolvió el SHA `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53` para `refs/heads/deploy/ojs-material-2026-12-03`, coincidente con el commit publicado.
 
 La imagen endurecida OJS ya estaba integrada en `origin/main`; no se volvió a publicar el Dockerfile como parte de esta tarea.
 
@@ -152,13 +152,15 @@ La huella del generador no se consigna porque el archivo recibió después la co
 
 ## 7. Estado de publicación y siguientes pasos
 
-El material está confirmado en un commit local de la rama `deploy/ojs-material-2026-12-03` de Gitea. El commit es:
+El material está publicado en la rama remota `deploy/ojs-material-2026-12-03` de Gitea. La verificación con `git ls-remote --heads` confirmó que la referencia remota apunta al siguiente commit:
 
 ```text
 ae3f15ba62678c66c7b9839f07ffe15c1cc39c53
 Add OJS deployment material
 ```
 
-El push a Gitea está pendiente de autorización expresa; por tanto, no se afirma que los cinco archivos estén publicados en el remoto. El PR documental #3 de GitHub se actualizará con esta evidencia, pero permanece abierto y no se fusiona.
+El push a Gitea quedó confirmado: la rama local aparece sincronizada con `origin/deploy/ojs-material-2026-12-03` y `git ls-remote` devolvió el mismo SHA del commit publicado. Los seis respaldos `.bak-*` continúan sin seguimiento; no se incluyeron en el commit ni se eliminaron.
+
+El PR documental #3 de GitHub permanece abierto, en estado de borrador, y no se ha fusionado. Esta actualización registra la publicación de la rama de trabajo de Gitea; no representa integración en `main`, despliegue de la aplicación ni cambios en producción.
 
 Este documento registra resultados reportados por el administrador y la revisión del repositorio local. No representa inspección directa de los servidores ni despliegue de cambios.
