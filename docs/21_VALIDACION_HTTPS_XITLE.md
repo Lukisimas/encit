@@ -111,3 +111,19 @@ La comprobación inmediata posterior a la recarga dio HTTP 301 para HTTP y HTTP 
 **Conclusión actual:** la configuración corregida está cargada y el proxy HTTPS alcanza OJS, que responde con la redirección esperada hacia el instalador. El 503 observado inmediatamente después de la recarga fue transitorio o correspondió a la petición anterior a que la nueva configuración quedara efectiva; no se ha observado un 503 en la comprobación posterior con cabeceras completas.
 
 La instalación OJS aún no se ha ejecutado ni se ha creado una cuenta administradora. No se iniciaron `worker` ni `scheduler`; no se modificaron DNS, firewall ni OPNsense.
+
+
+## Confirmación de acceso a la página de instalación en PROD (3-dic-2026)
+
+El administrador confirmó que el navegador ya muestra la página de instalación de OJS en:
+
+`https://xitle.encit.unam.mx/index.php/index/es/install`
+
+Esto confirma el acceso funcional al instalador a través del dominio público y HTTPS, después de corregir el vhost del proxy. La confirmación es de accesibilidad de la página; no acredita que el asistente de instalación se haya completado.
+
+Estado al momento de esta confirmación:
+
+- OJS web y MariaDB iniciados; MariaDB había sido reportada saludable.
+- Página del instalador accesible en español mediante HTTPS.
+- Instalación OJS aún pendiente; no se ha confirmado creación de la cuenta administradora.
+- Los servicios `worker` y `scheduler` permanecen sin iniciar.
