@@ -1919,3 +1919,46 @@ apta para promoción, sin tratar automáticamente una rama feature como release.
 Esta distinción es necesaria para preservar la reproducibilidad y la trazabilidad
 del digest ya publicado. No se reconstruyó la imagen ni se modificó Gitea como
 parte de esta documentación.
+
+
+## 48. Pipeline Jenkins main-only y publicación del digest OJS 3.5.0-6 (2–3-dic-2026)
+
+Esta sección complementa los antecedentes de las secciones 46 y 47. Aquellas secciones describen correctamente el origen manual/histórico del primer artefacto validado y el Jenkinsfile desfasado que entonces existía; no deben borrarse ni reinterpretarse como si el pipeline posterior ya hubiera estado operativo en ese momento.
+
+### Evolución versionada en Gitea
+
+En el repositorio maestro `encit/encit-infrastructure`, rama `main`, se registraron estos cambios:
+
+- `38537b1fe16d2416c596c72e16f16ef9b81d4992`: DEV/TEST pasaron a recibir una referencia completa mediante `OJS_IMAGE`.
+- `4d229639c919503ec33747fa79db93af98a244ef`: se sustituyó el flujo previo por un pipeline de construcción/publicación limitado a `main`; el checkout del código de aplicación se realiza desde Gitea `encit/revista`, rama `main`.
+- `5732e104299b9ddcbd55e0c23045edac00290611`: corrección de la comprobación literal de la versión OJS en el Dockerfile.
+- `ff4f644a5e0ac1f4b680ae01bb1923dc71b2814e`: corrección de detección de rama para Jenkins multibranch (`main` / `origin/main`).
+- `82f5ae5290e30e8f9f70d85de37f650d51843a68`: cambio a la credencial de lectura `gitea-jenkins-app-read` para el checkout de aplicación.
+- `f83f0e64ecab8ecdfd104fbf713bc8c723883ccf`: actualización del digest de imagen en la plantilla PROD.
+
+El HEAD reportado de `main` en `encit/encit-infrastructure` fue `f83f0e6`, sincronizado con `origin/main`.
+
+### Alcance del pipeline
+
+El Jenkinsfile construye desde el checkout independiente de `encit/revista`, valida el Dockerfile/INI y la versión `3.5.0-6`, ejecuta smoke tests de imagen, publica la imagen al Container Registry, la vuelve a descargar para verificar su disponibilidad/digest y archiva `release-manifest.json` con la procedencia de la aplicación y del artefacto.
+
+Las credenciales se referencian por sus IDs de Jenkins: `gitea-jenkins-app-read` para checkout y `gitea-registry` para Registry. No se documentan valores secretos.
+
+El pipeline ya no realiza despliegues automáticos a DEV, TEST o PROD. Tampoco ejecuta Compose, migraciones ni aprobación de liberación productiva. Por tanto, su éxito acredita construcción y publicación, no despliegue de la aplicación.
+
+### Resultado del job y digest publicado
+
+El usuario reportó el job Jenkins `revista-xitle` como `SUCCESS`, con build, smoke tests, push, pull, inspección del digest y archivo del manifiesto completados.
+
+Digest de la imagen publicada:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+El commit `f83f0e6` fijó esa referencia en `repos/revista/deploy/production/.env.example`. No se compartió el contenido del manifiesto archivado ni el SHA de aplicación que consumió exactamente ese build; esos datos quedan sin afirmar en esta documentación.
+
+### Relación con la instalación PROD
+
+El digest se utilizó después como referencia de imagen descargada en el host PROD. La descarga, la generación de configuración, el preflight y el inicio autorizado de servicios son hitos operativos separados. El resultado Jenkins no los ejecuta ni los autoriza.
+
