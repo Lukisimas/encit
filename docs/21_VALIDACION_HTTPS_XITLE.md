@@ -326,3 +326,14 @@ Por autorización expresa del usuario, se detuvieron únicamente los servicios `
 - SHA-256 reportado: `7620ef69a0274e53a8ac35a34e2fb4d238569960b47025ff2c832be1d50126bf`
 
 Al documentar este hito, `web` y `db` permanecen detenidos. No se ha borrado ni recreado el directorio de MariaDB; `config.inc.php`, `files`, `public` y `cache` se conservan. `worker` y `scheduler` no se han iniciado.
+
+## Apartado del directorio MariaDB y preparación del directorio nuevo en PROD (3-dic-2026)
+
+Después de verificar el respaldo previo, el administrador apartó el directorio persistente anterior:
+
+- Directorio anterior: `/srv/encit/data/revista/prod/mariadb.pre-reset-20261203`.
+- Directorio nuevo: `/srv/encit/data/revista/prod/mariadb`.
+- Ambos muestran propietario y grupo numéricos `999:999` y modo `750`. El nombre textual `UNKNOWN:systemd-journal` corresponde a la resolución local de esos identificadores numéricos; no se modificó el UID/GID.
+- La búsqueda de contenido en el directorio nuevo no devolvió entradas, por lo que quedó vacío al momento de la comprobación.
+
+El directorio anterior y el respaldo TAR verificado se conservan; no se eliminaron datos. Los servicios `web` y `db` continúan detenidos. No se ha recreado ni iniciado MariaDB con el directorio nuevo. Se conservan sin cambios `config.inc.php`, `files`, `public` y `cache`; `worker` y `scheduler` siguen detenidos.
