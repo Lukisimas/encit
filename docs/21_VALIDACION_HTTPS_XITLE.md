@@ -280,3 +280,16 @@ Se amplió la inspección de sólo lectura del código fuente de OJS/PKP a parti
 **Conclusión acotada:** la configuración Laravel construida por PKP procede de config.inc.php; el bootstrap y la sentencia aislada ya fueron probados con éxito. El código inspeccionado no aporta evidencia de que execute() altere las credenciales. La diferencia que origina el error observado en los POST no queda explicada por estas lecturas; hace falta instrumentar o inspeccionar el estado de la conexión en el contexto exacto de la petición de instalación antes de atribuir una causa.
 
 No se envió otra petición HTTP, no se modificaron archivos del servidor, credenciales, datos ni servicios. worker y scheduler siguen sin autorización de arranque.
+
+
+## Hallazgo: el preInstall sustituye la configuración Laravel de base de datos (3-dic-2026)
+
+La búsqueda de referencias a `initializeDatabaseTimeZone()` y de operaciones de conexión devolvió:
+
+- `PKPInstall::preInstall()` registra `Illuminate\\Database\\DatabaseServiceProvider`, ejecuta `parent::preInstall()` y, si el parámetro `timeZone` está presente, llama a `initializeDatabaseTimeZone()`.
+- Antes de `parent::preInstall()`, la línea 103 de `PKPInstall.php` ejecuta `FacadesConfig::set('database', $config)`.
+- En el ámbito inspeccionado, no aparecieron llamadas explícitas a `DB::purge()`, `disconnect()`, `reconnect()` ni `setDefaultConnection()`. La única coincidencia de configuración dinámica fue `FacadesConfig::set('database', $config)` en `PKPInstall.php`.
+
+**Implicación para el diagnóstico:** se identificó un punto concreto que puede explicar la diferencia entre el bootstrap aislado y el POST: el flujo de instalación reemplaza la configuración Laravel `database` antes de ejecutar la sentencia de zona horaria. Aún no se conoce el contenido de `$config` ni su procedencia; por tanto, no se concluye que contenga credenciales incorrectas. El siguiente análisis debe inspeccionar cómo se construye `$config` y qué hace `parent::preInstall()`.
+
+La inspección fue de sólo lectura. No se volvió a enviar el formulario, no se modificaron archivos, configuración, credenciales, datos ni servicios.
