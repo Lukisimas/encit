@@ -337,3 +337,11 @@ Después de verificar el respaldo previo, el administrador apartó el directorio
 - La búsqueda de contenido en el directorio nuevo no devolvió entradas, por lo que quedó vacío al momento de la comprobación.
 
 El directorio anterior y el respaldo TAR verificado se conservan; no se eliminaron datos. Los servicios `web` y `db` continúan detenidos. No se ha recreado ni iniciado MariaDB con el directorio nuevo. Se conservan sin cambios `config.inc.php`, `files`, `public` y `cache`; `worker` y `scheduler` siguen detenidos.
+
+## Inicialización de MariaDB en el directorio persistente nuevo (3-dic-2026)
+
+Después de apartar el directorio de datos anterior y crear el directorio vacío con UID/GID numéricos `999:999` y modo `750`, el administrador inició exclusivamente el servicio `db` del proyecto `encit-revista-prod`. Docker reportó el contenedor `encit-revista-prod-db-1` como iniciado; la inspección posterior de Compose informó estado `Up` y `healthy`, con la imagen MariaDB 11.8.9 fijada por digest `sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+
+Una consulta de sólo lectura a `information_schema.SCHEMATA` y `mysql.user`, ejecutada como root dentro del contenedor sin imprimir contraseñas, devolvió la base `ojs` y el usuario `ojs` con host `%`. Esto confirma que la inicialización de MariaDB creó la base y la cuenta esperadas. No se ha comprobado todavía la autenticación de `ojs` desde el contenedor web contra esta instancia recién creada.
+
+Al cierre de esta validación, sólo `db` está iniciado. `web`, `worker` y `scheduler` permanecen detenidos. Se conservan el respaldo TAR y el directorio de datos anterior; no se han eliminado. No se modificaron `config.inc.php`, `files`, `public` ni `cache`.
