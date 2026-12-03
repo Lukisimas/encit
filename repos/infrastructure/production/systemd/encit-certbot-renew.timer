@@ -1,0 +1,12 @@
+[Unit]
+Description=Comprobación diaria de renovación del certificado Xitle
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+RandomizedDelaySec=45m
+AccuracySec=1min
+Persistent=true
+Unit=encit-certbot-renew.service
+
+[Install]
+WantedBy=timers.target

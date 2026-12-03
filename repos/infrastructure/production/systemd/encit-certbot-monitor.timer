@@ -1,0 +1,12 @@
+[Unit]
+Description=Supervisión diaria de certificado y proxy Xitle
+
+[Timer]
+OnCalendar=*-*-* 05:30:00
+RandomizedDelaySec=10m
+AccuracySec=1min
+Persistent=true
+Unit=encit-certbot-monitor.service
+
+[Install]
+WantedBy=timers.target

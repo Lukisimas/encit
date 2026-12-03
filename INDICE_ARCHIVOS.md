@@ -1,10 +1,11 @@
 # Índice de archivos
 
-Total: **189 archivos**.
+Total: **198 archivos**.
 
 ## Estructura
 
 ```text
+.github/workflows/validate-infrastructure.yml
 .gitignore
 INDICE_ARCHIVOS.md
 MANIFEST.sha256
@@ -23,6 +24,16 @@ docs/09_COMANDOS_PRIMER_DESPLIEGUE.md
 docs/10_RED_PERIMETRAL_CAPA3.md
 docs/11_CAMBIOS_RESPECTO_ZIPS_ANTERIORES.md
 docs/12_VALIDACION_PAQUETE.md
+docs/13_ALMACENAMIENTO_PRODUCCION.md
+docs/14_CERTBOT_XITLE_BOOTSTRAP.md
+docs/15_VALIDACION_PUBLICA_XITLE.md
+docs/16_VALIDACION_DOCKER_DEVTEST.md
+docs/17_IMPLEMENTACION_PLATAFORMA_CONTROL.md
+docs/18_DISENO_CICD_XITLE_OJS.md
+docs/19_DISENO_TECNICO_REVISTA_XITLE_OJS.md
+docs/20_VALIDACION_IMAGEN_OJS_PREFLIGHT_COMPOSE_TEST.md
+docs/21_VALIDACION_HTTPS_XITLE.md
+docs/22_DISENO_RENOVACION_AUTOMATICA_XITLE.md
 repos/cursos/Dockerfile
 repos/cursos/README.md
 repos/cursos/astro.config.mjs
@@ -57,11 +68,11 @@ repos/cursos/src/pages/index.astro
 repos/cursos/src/styles/courses.css
 repos/cursos/src/styles/global.css
 repos/cursos/src/styles/palettes.css
+repos/cursos/tsconfig.json
 repos/cursos/templates/curso/LEEME.txt
 repos/cursos/templates/curso/curso.json
 repos/cursos/templates/diplomado/LEEME.txt
 repos/cursos/templates/diplomado/curso.json
-repos/cursos/tsconfig.json
 repos/infrastructure/README.md
 repos/infrastructure/bootstrap/install-docker-debian13.sh
 repos/infrastructure/bootstrap/install-internal-ca-trust.sh
@@ -79,8 +90,8 @@ repos/infrastructure/control/proxy/conf.d/ec.test.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/git.infra.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/jenkins.infra.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/mail.infra.encit.unam.mx.conf
-repos/infrastructure/control/proxy/conf.d/revista.dev.encit.unam.mx.conf
-repos/infrastructure/control/proxy/conf.d/revista.test.encit.unam.mx.conf
+repos/infrastructure/control/proxy/conf.d/xitle.dev.encit.unam.mx.conf
+repos/infrastructure/control/proxy/conf.d/xitle.test.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/siia.dev.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/siia.test.encit.unam.mx.conf
 repos/infrastructure/control/proxy/conf.d/web.dev.encit.unam.mx.conf
@@ -102,7 +113,13 @@ repos/infrastructure/production/docker-compose.yml
 repos/infrastructure/production/proxy/conf.d/cursos.encit.unam.mx.conf
 repos/infrastructure/production/proxy/conf.d/ec.encit.unam.mx.conf
 repos/infrastructure/production/proxy/conf.d/encit.unam.mx.conf
-repos/infrastructure/production/proxy/conf.d/revista.encit.unam.mx.conf
+repos/infrastructure/production/proxy/conf.d/xitle.encit.unam.mx.conf
+repos/infrastructure/production/scripts/encit-certbot-renew.sh
+repos/infrastructure/production/scripts/encit-certbot-monitor.sh
+repos/infrastructure/production/systemd/encit-certbot-renew.service
+repos/infrastructure/production/systemd/encit-certbot-renew.timer
+repos/infrastructure/production/systemd/encit-certbot-monitor.service
+repos/infrastructure/production/systemd/encit-certbot-monitor.timer
 repos/infrastructure/production/proxy/conf.d/siia.encit.unam.mx.conf
 repos/infrastructure/production/proxy/nginx.conf
 repos/infrastructure/production/proxy/security/headers.conf
@@ -146,7 +163,6 @@ repos/revista/scripts/backup.sh
 repos/revista/scripts/deploy.sh
 repos/revista/scripts/generate-config.sh
 repos/revista/scripts/restore.sh
-repos/revista/scripts/smoke-test.sh
 repos/revista/scripts/upgrade-db.sh
 repos/siia/README.md
 repos/siia/app/.dockerignore

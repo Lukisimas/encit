@@ -2,7 +2,7 @@ name: encit-production-platform
 
 services:
   proxy:
-    image: nginx:1.30.4
+    image: nginx:1.30.4@sha256:d5792f71a9496b833bc08ea834a758c46e2b6a6306c10f4be926f38a656cdc1c
     restart: unless-stopped
     ports:
       - "80:80"
@@ -11,10 +11,12 @@ services:
       - ./proxy/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./proxy/conf.d:/etc/nginx/conf.d:ro
       - ./proxy/security:/etc/nginx/security:ro
-      - ./certs:/etc/nginx/certs:ro
+      - ./acme-webroot:/var/www/certbot:ro
+      - ./letsencrypt:/etc/letsencrypt:ro
     networks:
       encit_prod_edge:
-        aliases: [production-edge]
+        aliases:
+          - production-edge
 
 networks:
   encit_prod_edge:
