@@ -362,3 +362,19 @@ El administrador informó que el instalador continuó y luego devolvió un timeo
 La IP `172.19.0.3` corresponde al origen reportado por MariaDB para la conexión del contenedor web; el mensaje no indica un fallo de resolución del hostname. Las pruebas independientes anteriores desde `web`, usando los parámetros de `config.inc.php`, sí autenticaron como `ojs@%` y ejecutaron `SET time_zone`. Sin embargo, el código de `PKPInstall::preInstall()` reemplaza la configuración Laravel con los parámetros recibidos del formulario antes de ejecutar esa sentencia. Por tanto, el valor de `databasePassword` recibido en el POST sigue siendo el principal punto pendiente de contrastar. No se ha demostrado todavía la causa exacta.
 
 No se debe cambiar el hostname ni reinicializar otra vez MariaDB por este síntoma. La instalación no está confirmada como completada; no se ha verificado la creación de la cuenta administradora. `worker` y `scheduler` permanecen detenidos.
+
+
+## Diagnóstico de límite del campo de contraseña en el instalador OJS PROD (3-dic-2026)
+
+Se comparó la longitud del valor de `MARIADB_PASSWORD` en el archivo `.env` de PROD con la definición del campo de contraseña del formulario OJS:
+
+- La longitud reportada por `awk` para `MARIADB_PASSWORD` fue de **64 caracteres**. El valor no se imprimió ni se incorporó a la documentación.
+- `/var/www/html/lib/pkp/templates/install/install.tpl` define el campo `databasePassword` con `maxlength="60"`.
+- `InstallForm::readInputData()` incluye `databasePassword` entre las variables leídas desde el formulario.
+- `PKPInstall::preInstall()` construye la configuración de conexión Laravel con el valor recibido en `getParam('databasePassword')`; el instalador no toma automáticamente ese valor desde la variable de entorno `MARIADB_PASSWORD`.
+
+**Causa identificada:** el formulario no permite introducir los 64 caracteres completos en condiciones normales porque su atributo HTML `maxlength` limita la entrada a 60. Esto explica la diferencia entre las pruebas de conexión directa —que usan la contraseña completa almacenada en `config.inc.php`— y el POST del instalador, que utiliza el valor introducido en el campo. La evidencia apunta a que el POST estaba enviando una contraseña truncada, lo que produce el rechazo de autenticación MariaDB (SQLSTATE `HY000`, error `1045`).
+
+El administrador autorizó corregir el límite del campo en el repositorio Gitea `encit/revista`, cambiando únicamente `maxlength="60"` por `maxlength="128"` en `lib/pkp/templates/install/install.tpl`. La autorización incluye preparar y verificar el cambio local, pero no hacer commit ni push, construir/publicar una imagen ni desplegarla en PROD. Esas etapas requieren autorización posterior.
+
+Al registrar este diagnóstico, la corrección todavía está pendiente de aplicación y verificación en el checkout Gitea. No se ha reenviado el formulario ni se han modificado credenciales o datos MariaDB. `worker` y `scheduler` permanecen detenidos.
