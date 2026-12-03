@@ -1431,3 +1431,39 @@ No se copiaron tokens ni contraseñas a esta documentación.
 La actualización de las dos credenciales de Jenkins fue confirmada por el administrador. Esto resuelve los IDs y tipos de credencial requeridos por el Jenkinsfile. No demuestra todavía que el job `revista-xitle` se haya guardado, que su agente Docker esté disponible ni que el pipeline se ejecute correctamente.
 
 No se ha ejecutado ningún build, no se ha publicado una imagen nueva y no se han modificado OJS TEST ni PROD. La información anterior de la sección 43 sobre la ausencia de `gitea-registry` y la revisión pendiente de los tipos de credencial queda superada por esta actualización. Antes de ejecutar el pipeline se debe confirmar el estado guardado del job y su configuración SCM; la ejecución autorizada seguirá limitada a build, pruebas de imagen, publicación y archivo del manifiesto, sin despliegue.
+
+
+## 45. Primer intento de ejecución Jenkins: error de compilación Groovy y corrección reportada
+
+**Fecha:** 2 de diciembre de 2026.
+
+El administrador ejecutó el job persistente `revista-xitle`. Jenkins obtuvo el Jenkinsfile desde `repos/revista/ci/Jenkinsfile` del repositorio Gitea `encit/encit-infrastructure`, pero detuvo la ejecución durante la compilación Groovy, antes de iniciar las etapas del pipeline.
+
+El error reportado fue:
+
+```text
+org.codehaus.groovy.control.MultipleCompilationErrorsException
+WorkflowScript: 75: unexpected char: '\\'
+```
+
+La línea señalada contenía el patrón:
+
+```groovy
+grep -Eq '^ARG OJS_VERSION=3\\.5\\.0-6$'
+```
+
+El problema se encuentra en el escape de las barras invertidas dentro del texto interpretado por Groovy. El administrador informó que ya modificó la línea 75 para evitar ese problema. La alternativa propuesta fue una comparación literal de línea completa:
+
+```bash
+grep -Fqx 'ARG OJS_VERSION=3.5.0-6' Dockerfile
+```
+
+### Resultado y alcance
+
+- El build terminó en estado `FAILURE` durante la compilación del Jenkinsfile.
+- No se ejecutaron checkout/build/smoke tests/publicación ni se archivó `release-manifest.json`.
+- No se publicó una nueva imagen ni se modificó OJS TEST o PROD.
+- El administrador reportó haber corregido la línea 75; todavía no se ha compartido el contenido actualizado del Jenkinsfile ni evidencia de que la corrección esté publicada en `main` de Gitea.
+- La siguiente ejecución deberá realizarse después de confirmar que el Jenkinsfile corregido está disponible desde la rama `main` del repositorio de infraestructura.
+
+La corrección reportada aún no se considera validada por Jenkins. Esta documentación registra el fallo observado y el cambio informado; no modifica ni sincroniza el repositorio operativo Gitea.
