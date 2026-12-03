@@ -394,3 +394,16 @@ OK: autenticación OJS-MariaDB; ojs@% / ojs
 **Conclusión:** la autenticación desde el contenedor web hacia MariaDB está validada con la nueva contraseña y la base `ojs`. La decisión final fue no modificar `install.tpl`, no reconstruir ni publicar otra imagen y no recrear/reiniciar los contenedores por esta rotación. La sincronización de archivos y la autenticación directa están confirmadas; todavía no se ha confirmado que el formulario de instalación haya concluido ni que se haya creado la cuenta administradora.
 
 No se imprimieron ni documentaron contraseñas. No se iniciaron `worker` ni `scheduler`; permanecen detenidos.
+
+## Corrección del montaje de config.inc.php tras la rotación de contraseña (3-dic-2026)
+
+Al comparar la longitud de la contraseña configurada en el archivo persistente de PROD con la que leía el contenedor `web`, se obtuvo:
+
+- Archivo persistente `/srv/encit/data/revista/prod/config/config.inc.php`: **60 caracteres**.
+- Archivo montado dentro de `web` (`/var/www/html/config.inc.php`): **64 caracteres**.
+
+La discrepancia confirmó que el contenedor seguía leyendo el archivo anterior pese a que el archivo persistente ya contenía la contraseña rotada. Se recreó exclusivamente el servicio `web` mediante Compose con `--no-deps --force-recreate`; no se reconstruyó la imagen ni se reinició MariaDB.
+
+Después de recrear `web`, una lectura PHP de sólo lectura dentro del contenedor confirmó que `/var/www/html/config.inc.php` ya contiene una contraseña de **60 caracteres**, coincidente en longitud con el archivo persistente. No se imprimió ni documentó el secreto.
+
+**Estado:** queda corregido y validado el montaje de la configuración en `web`. Está pendiente reintentar el formulario del instalador introduciendo la contraseña actualizada de 60 caracteres y comprobar si concluye la instalación. No se ha confirmado todavía la creación de la cuenta administradora. Los servicios `worker` y `scheduler` permanecen detenidos.
