@@ -1961,3 +1961,18 @@ El administrador autorizó expresamente descargar únicamente esa imagen en el h
 
 La primera instalación productiva continúa pendiente de preparar y validar la configuración OJS y de recibir autorización específica para iniciar los servicios.
 
+## 60. Template OJS 3.5.0-6 inspeccionado en PROD: directivas SMTP disponibles
+
+**Fecha:** 3 de diciembre de 2026.
+
+Tras descargar la imagen productiva fijada por digest, se creó un contenedor temporal con `docker create` únicamente para copiar `/var/www/html/config.TEMPLATE.inc.php`. La extracción terminó correctamente (21.3 kB); el procedimiento informó la limpieza del contenedor temporal.
+
+La inspección de la sección `[email]` del template confirmó estas directivas:
+
+- Activas: `default`, `sendmail_path`, `require_validation`, `validation_timeout`.
+- Comentadas y disponibles: `smtp`, `smtp_server`, `smtp_port`, `smtp_auth`, `smtp_username`, `smtp_password`, `smtp_suppress_cert_check`, `allow_envelope_sender`, `default_envelope_sender`, `force_default_envelope_sender`, `force_dmarc_compliant_from`, `dmarc_compliant_from_displayname`.
+
+Esto confirma que el template de la imagen incluye las directivas necesarias para configurar SMTP autenticado y remitente predeterminado. La inspección no valida por sí misma la autenticación TLS con Google ni el envío de mensajes.
+
+**Estado:** inspección de template completada. Todavía no se ha generado `config.inc.php`, iniciado OJS/MariaDB ni probado SMTP. El generador existente requiere adaptación para aceptar `OJS_IMAGE` y las variables SMTP productivas, conservando el comportamiento de TEST.
+
