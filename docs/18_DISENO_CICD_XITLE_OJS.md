@@ -1835,3 +1835,24 @@ PROD está preparado a nivel de host, red perimetral y creación previa de direc
 Antes de ejecutar la instalación deben revisarse los manifiestos operativos versionados en Gitea `encit/encit-infrastructure` y resolver la discrepancia ya registrada en la sección 54: la plantilla `.env.example` todavía referencia el digest anterior `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`, mientras que el candidato probado funcionalmente en TEST es `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`. Cualquier modificación de la fuente operativa Gitea o del host requiere autorización específica.
 
 No se inicializó MariaDB, no se generó `config.inc.php`, no se ejecutó el instalador OJS ni se creó una cuenta administrativa. La promoción/primera instalación continúa sin ejecutar y requiere autorización explícita.
+
+## 56. Corrección local del digest candidato en la plantilla PROD
+
+**Fecha:** 3 de diciembre de 2026.
+
+Durante la revisión de los manifiestos operativos del repositorio Gitea `encit/encit-infrastructure`, se confirmó que el Compose de producción consume la variable obligatoria `OJS_IMAGE` en los servicios `web`, `worker` y `scheduler`. Los tres servicios comparten la misma referencia, por lo que no fue necesario modificar el Compose.
+
+El administrador actualizó localmente, en el checkout de Gitea `main` (HEAD `82f5ae5290e30e8f9f70d85de37f650d51843a68`), únicamente la línea `OJS_IMAGE` de `repos/revista/deploy/production/.env.example`:
+
+- Referencia anterior: `git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- Referencia nueva: `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+
+La nueva referencia corresponde a la imagen OJS 3.5.0-6 publicada por Jenkins y desplegada funcionalmente en TEST, según las secciones 52 y 53.
+
+### Validación y estado de publicación
+
+El administrador compartió el diff que muestra exclusivamente la sustitución de esa línea. `git diff --check` terminó sin reportar errores y `git status` mostró únicamente `repos/revista/deploy/production/.env.example` como modificado.
+
+Al momento de esta documentación, el cambio permanece **local y sin commit ni push** en Gitea; por tanto, la rama remota `main` todavía no debe considerarse actualizada. No se ha reportado una validación de `docker compose config --quiet` con la plantilla corregida.
+
+No se modificó el Compose, el archivo `.env` real de PROD, el host `produccion`, los servicios, los volúmenes ni la configuración de TEST. No se descargaron imágenes ni se inició la primera instalación de OJS en PROD. La discrepancia registrada en la sección 54 sólo quedará resuelta en la fuente operativa remota cuando el cambio local sea validado y publicado con autorización.
