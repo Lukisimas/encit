@@ -140,3 +140,12 @@ Se revisó la salida filtrada de `config.inc.php` proporcionada por el administr
 - `installed = Off` y `sandbox = Off`.
 
 **Punto pendiente:** la directiva `[i18n] locale = en` todavía indica inglés, aunque el administrador accede al instalador mediante la ruta con segmento `/es/`. Antes de instalar debe seleccionarse español como idioma principal en el asistente, si está disponible, y confirmarse que la selección se conserve. No se modificó `config.inc.php`, no se ejecutó el instalador y no se crearon credenciales administrativas. La contraseña de base de datos y las credenciales SMTP no se mostraron ni documentaron.
+
+
+## Revisión de campos del instalador OJS en PROD (3-dic-2026)
+
+El administrador revisó las secciones de configuración de archivos, base de datos, OAI y Beacon. Se confirmaron los valores previstos para los campos de almacenamiento y conexión: directorio privado `/var/ojs-files`, driver MySQLi/MariaDB, servidor `db`, usuario `ojs` y base `ojs`; la contraseña se toma del entorno PROD y no se compartió.
+
+El instalador informó que PHP permite cargas de archivos con un máximo de `64M`. El administrador indicó que ese límite no se puede modificar desde el formulario. También confirmó que ya configuró la sección de cuenta administradora. No se recibieron ni documentaron la contraseña ni otros datos sensibles de esa cuenta.
+
+Esta revisión no implica que se haya enviado el formulario: la instalación sigue pendiente de autorización explícita. No se ha confirmado la inicialización del esquema de OJS ni el alta de la cuenta administradora.
