@@ -1894,3 +1894,31 @@ La verificación posterior confirmó que HEAD local, `origin/main` y `origin/HEA
 La fuente operativa Gitea ya contiene la referencia inmutable de la imagen OJS 3.5.0-6 que fue publicada por Jenkins y validada funcionalmente en TEST. La discrepancia de digest de la plantilla de PROD queda resuelta.
 
 No se desplegó OJS en PROD, no se descargaron imágenes en ese host, no se creó ni inició MariaDB, no se generó `config.inc.php`, no se ejecutó el instalador ni se modificaron datos, directorios, proxy, DNS o firewall. PROD continúa pendiente de su primera instalación, su configuración exclusiva y la autorización específica de despliegue.
+
+## 58. Parámetros SMTP incorporados a la configuración local de PROD
+
+**Fecha:** 3 de diciembre de 2026.
+
+El administrador confirmó que incorporó al archivo local `/srv/encit/apps/revista/prod/.env` los parámetros de conexión SMTP previstos para la cuenta institucional provisional `por_definir@encit.unam.mx`, cuyo servicio de correo se proporcionará mediante Gmail para universidades.
+
+Los parámetros no secretos configurados son:
+
+- Servidor SMTP: `smtp.gmail.com`.
+- Puerto: `587`.
+- Seguridad: STARTTLS/TLS.
+- Usuario y dirección remitente previstos: `por_definir@encit.unam.mx`.
+
+La contraseña SMTP permanece vacía/pendiente de provisión. Por tanto, estos valores registran la configuración prevista, pero **no acreditan que la autenticación o el envío de correo estén operativos**. No se documenta ninguna contraseña, token ni secreto.
+
+### Evidencia y alcance
+
+El administrador compartió la confirmación del script de incorporación de parámetros y la salida:
+
+```text
+Parámetros SMTP incorporados; contraseña pendiente.
+-rw------- 600 root:root /srv/encit/apps/revista/prod/.env
+```
+
+Esto confirma la incorporación de los parámetros y que el archivo real conserva permisos `0600`, propietario y grupo `root:root`.
+
+No se generó `config.inc.php`, no se probó la autenticación SMTP ni el envío de mensajes, y no se inició ni modificó ningún servicio o contenedor en PROD. Antes de generar la configuración OJS deberá adaptarse/verificarse el generador para mapear los nombres de variables de PROD y los campos SMTP de OJS; la generación deberá esperar a que exista una credencial válida y se haya definido el mecanismo de autenticación admitido por la cuenta de Google Workspace.
