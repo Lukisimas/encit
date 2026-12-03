@@ -149,3 +149,25 @@ El administrador revisó las secciones de configuración de archivos, base de da
 El instalador informó que PHP permite cargas de archivos con un máximo de `64M`. El administrador indicó que ese límite no se puede modificar desde el formulario. También confirmó que ya configuró la sección de cuenta administradora. No se recibieron ni documentaron la contraseña ni otros datos sensibles de esa cuenta.
 
 Esta revisión no implica que se haya enviado el formulario: la instalación sigue pendiente de autorización explícita. No se ha confirmado la inicialización del esquema de OJS ni el alta de la cuenta administradora.
+
+
+## Diagnóstico de autenticación MariaDB durante la instalación inicial (3-dic-2026)
+
+Al enviar el formulario de instalación, OJS informó un error al establecer la zona horaria de la conexión SQL: MariaDB rechazó al usuario `ojs` desde la dirección del contenedor web `172.19.0.3` (SQLSTATE `HY000`, error `1045`). El mensaje corresponde a la consulta `SET time_zone = '-06:00'`; no demuestra un problema con la zona horaria en sí, sino un fallo previo de autenticación.
+
+El administrador confirmó que volvió a introducir el valor de `MARIADB_PASSWORD` del archivo `/srv/encit/apps/revista/prod/.env` y obtuvo el mismo rechazo.
+
+Como prueba de sólo lectura, ejecutó dentro del servicio MariaDB:
+
+```sql
+SELECT CURRENT_USER(), DATABASE();
+```
+
+usando TCP a `127.0.0.1`, usuario `ojs` y la contraseña tomada de `MARIADB_PASSWORD`. MariaDB devolvió:
+
+- `CURRENT_USER() = ojs@%`
+- `DATABASE() = ojs`
+
+**Conclusión acotada:** la contraseña de `MARIADB_PASSWORD` permite autenticar al usuario `ojs` desde el propio contenedor MariaDB y seleccionar la base `ojs`. Esto no valida todavía la misma autenticación desde el contenedor web ni confirma que la contraseña almacenada en `config.inc.php` coincida con el valor efectivo del entorno.
+
+No se modificaron contraseñas, usuarios, permisos, datos ni servicios. La instalación no se ha completado; no se debe volver a enviar el formulario hasta comparar de forma segura la configuración de conexión que OJS utiliza con el valor del entorno y probar la autenticación desde el contenedor web sin revelar secretos. Los servicios `worker` y `scheduler` permanecen detenidos.
