@@ -86,3 +86,28 @@ La inspección de la configuración efectiva mediante `nginx -T` identificó la 
 La resolución Docker y la conectividad HTTP básica entre proxy y OJS funcionan. El 503 no es un error de conexión al upstream: es una respuesta estática configurada explícitamente en el bloque HTTPS de Xitle. La causa quedó identificada, pero todavía no se ha modificado el vhost ni se ha recargado Nginx.
 
 No se modificaron configuraciones, redes, DNS, firewall ni servicios durante este diagnóstico. No se iniciaron `worker` ni `scheduler`; tampoco se ejecutó el instalador OJS ni se creó una cuenta administradora.
+
+## Corrección del vhost HTTPS y verificación posterior (3-dic-2026)
+
+Con autorización expresa del administrador se modificó únicamente el archivo persistente:
+
+`/srv/encit/platform/production/proxy/conf.d/xitle.encit.unam.mx.conf`
+
+- Se creó el respaldo `xitle.encit.unam.mx.conf.bak-20261203-124659`.
+- En el `location /` del vhost HTTPS se sustituyó la respuesta estática `return 503;` por `proxy_pass http://revista-prod-web:80;`.
+- Se configuró HTTP/1.1 y se reenviaron `Host`, `X-Real-IP`, `X-Forwarded-For` y `X-Forwarded-Proto`.
+- Se incluyeron en el contexto `location` los encabezados de seguridad y HSTS para conservarlos al definir encabezados locales.
+- Se retiró `Cache-Control: no-store`, que pertenecía al estado provisional.
+- `nginx -t` devolvió `syntax is ok` y `test is successful`.
+- Se ejecutó `nginx -s reload` dentro del contenedor proxy; Nginx confirmó `signal process started`. No se recreó el contenedor.
+
+La comprobación inmediata posterior a la recarga dio HTTP 301 para HTTP y HTTP 503 para HTTPS. Sin embargo, una segunda inspección de las cabeceras HTTP demostró que el resultado HTTPS efectivo ya era `302 Found`, no 503:
+
+- HTTPS por loopback a través de Nginx: `302 Found`, `X-Powered-By: PHP/8.3.37`, destino `https://xitle.encit.unam.mx/index.php/index/en/install`.
+- Solicitud directa al upstream desde el proxy, con `Host: xitle.encit.unam.mx` y `X-Forwarded-Proto: https`: `302 Found` al mismo destino.
+- La respuesta HTTPS por Nginx incluyó `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, `Permissions-Policy` y `Strict-Transport-Security`.
+- El único registro 503 encontrado en los logs recientes del proxy corresponde a la petición anterior a la recarga, a las 18:47:45 UTC.
+
+**Conclusión actual:** la configuración corregida está cargada y el proxy HTTPS alcanza OJS, que responde con la redirección esperada hacia el instalador. El 503 observado inmediatamente después de la recarga fue transitorio o correspondió a la petición anterior a que la nueva configuración quedara efectiva; no se ha observado un 503 en la comprobación posterior con cabeceras completas.
+
+La instalación OJS aún no se ha ejecutado ni se ha creado una cuenta administradora. No se iniciaron `worker` ni `scheduler`; no se modificaron DNS, firewall ni OPNsense.
