@@ -1587,3 +1587,44 @@ Para cerrar el diagnóstico se necesita la continuación íntegra de la consola 
 - No se ejecutó despliegue ni se modificó OJS TEST o PROD.
 
 El aviso de Docker sobre almacenamiento de credenciales en un `config.json` temporal es una advertencia del cliente Docker; el fragmento no permite verificar la limpieza posterior del directorio temporal. Esta documentación registra sólo los resultados visibles y no modifica ni sincroniza el repositorio operativo Gitea.
+
+
+## 49. Diagnóstico confirmado del rechazo de publicación en Gitea Container Registry
+
+**Fecha:** 3 de diciembre de 2026.
+
+Después del fallo de publicación registrado en la sección 48, se revisaron los registros HTTP del contenedor Gitea `encit-control-platform-gitea-1` en el host TEST. La consulta incluyó los eventos del Registry correspondientes a la ejecución de Jenkins de las 15:51:36 UTC.
+
+### Evidencia del Registry
+
+Gitea registró esta secuencia para la cuenta `jenkins` y el paquete `encit/revista`:
+
+- `GET /v2/` respondió inicialmente `401 Unauthorized`, comportamiento del desafío de autenticación del Registry.
+- `GET /v2/token` con `account=jenkins` y alcance `repository:encit/revista:push,pull` respondió `200 OK`.
+- Inmediatamente después, varias solicitudes `POST /v2/encit/revista/blobs/uploads/` fueron rechazadas con `401 Unauthorized` en el middleware `packages.reqPackageAccess`.
+- Las solicitudes de consulta `HEAD` de capas ya existentes respondieron `200 OK`, pero las solicitudes de inicio de carga de capas fueron rechazadas. No aparece una publicación de manifiesto correspondiente a esta ejecución.
+
+La secuencia confirma que Gitea autentica a la cuenta y emite un token para el alcance solicitado, pero su control de acceso a paquetes deniega las operaciones efectivas de escritura. La respuesta `Login Succeeded` del cliente Docker no equivale a autorización efectiva para publicar.
+
+Como contraste, en un intento anterior del 2 de diciembre de 2026, Gitea registró operaciones de carga de capas y publicación de manifiestos para `encit/revista` con respuestas `201 Created`, seguidas de lecturas correctas. Esa ejecución utilizó la cuenta `gitea`, no la cuenta `jenkins`; por ello demuestra que el Registry y el namespace pueden aceptar publicaciones, pero no valida los permisos de `jenkins`.
+
+### Diagnóstico y siguiente paso
+
+La causa inmediata del fallo de Jenkins queda localizada en la autorización efectiva de escritura de la cuenta `jenkins` sobre el paquete bajo la organización `encit`. Los registros no permiten distinguir si la denegación deriva de la membresía/rol de la cuenta en la organización, de los permisos sobre el repositorio o de la política de acceso del paquete.
+
+Antes de cambiar el Jenkinsfile, generar tokens o modificar permisos, revisar en la interfaz Gitea:
+
+1. Que la cuenta técnica `jenkins` sea miembro de la organización `encit` y cuál sea su rol efectivo.
+2. Que esa cuenta tenga permiso de escritura suficiente sobre el repositorio/namespace `encit/revista` y sus paquetes.
+
+No se deben mostrar ni copiar tokens. Una vez comprobada la configuración efectiva, decidir el ajuste mínimo necesario y repetir únicamente la etapa de publicación cuando el usuario lo autorice.
+
+### Resultado y límites
+
+- El checkout, build y smoke tests de la imagen continúan confirmados por la consola de Jenkins.
+- La causa inmediata del fallo de push queda confirmada como rechazo de autorización en `packages.reqPackageAccess` para `jenkins`.
+- No se publicó el manifiesto de esta ejecución ni se confirmó un digest nuevo.
+- No se modificaron credenciales, permisos, Jenkins, paquetes ni servicios OJS.
+- No se desplegó ni modificó OJS TEST o PROD.
+
+Este diagnóstico se basa en los registros HTTP del contenedor Gitea compartidos por el administrador. La revisión de membresía y permisos efectivos en la interfaz Gitea queda pendiente.
