@@ -440,3 +440,22 @@ Después de completar el instalador, OJS indicó que no podía reescribir autom�
 
 **Estado confirmado:** instalación OJS PROD completada; inicio de sesión administrativo exitoso; servicio `web` iniciado tras aplicar la configuración final. Los servicios `worker` y `scheduler` no se han iniciado y permanecen fuera del alcance de esta validación. No se reconstruyó ni publicó una imagen nueva.
 
+
+
+## Inicio de worker y scheduler de OJS PROD (3-dic-2026)
+
+Tras confirmar la instalación OJS y el acceso administrativo, el administrador autorizó iniciar exclusivamente los servicios `worker` y `scheduler` del proyecto Compose `encit-revista-prod`. Se ejecutó en el host `produccion`:
+
+```bash
+sudo docker compose --env-file .env -f compose.yaml up -d --no-deps worker scheduler
+```
+
+Docker Compose reportó:
+
+```text
+[+] up 2/2
+ ✔ Container encit-revista-prod-scheduler-1 Started
+ ✔ Container encit-revista-prod-worker-1    Started
+```
+
+**Resultado:** Docker confirmó el inicio de ambos contenedores. Esta salida acredita que fueron iniciados, pero no constituye una comprobación independiente de procesamiento de trabajos, ejecución del scheduler ni estado `healthy`. No se recrearon ni reiniciaron `web` o `db`, no se reconstruyó ni publicó una imagen y no se modificó la configuración de PROD.
