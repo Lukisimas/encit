@@ -351,3 +351,12 @@ Al cierre de esta validación, sólo `db` está iniciado. `web`, `worker` y `sch
 Tras iniciar exclusivamente los servicios `db` y `web` (sin iniciar `worker` ni `scheduler`), se ejecutó una prueba PDO desde el contenedor `web` usando los parámetros de `/var/www/html/config.inc.php`, sin imprimir credenciales. Resultado: conexión exitosa; `CURRENT_USER()` devolvió `ojs@%`; y la instrucción `SET time_zone = '-06:00'` se ejecutó correctamente.
 
 La prueba confirma que las credenciales de la configuración OJS autentican contra la instancia MariaDB recién inicializada y que la operación SQL que había fallado durante el instalador funciona desde el contenedor web. La instalación OJS todavía no se ha reintentado; este resultado no demuestra por sí solo que el formulario de instalación haya concluido.
+
+
+## Corrección del nombre de host de MariaDB y estado de instalación (3-dic-2026)
+
+El administrador aclaró que el nombre de servidor/host de base de datos correcto es `bd`, no `db`. Las menciones anteriores a `db` como hostname deben leerse como una referencia incorrecta al nombre del servidor; el nombre del servicio Compose puede seguir siendo `db` y no debe confundirse con el hostname configurado para la conexión de OJS.
+
+El administrador informó que la instalación OJS ya se encuentra en ejecución. Por tanto, el diagnóstico anterior del error de zona horaria queda como antecedente histórico y no debe interpretarse como el estado actual del proceso. Aún no se registra aquí el resultado final de la instalación ni la creación/verificación de la cuenta administradora.
+
+Estado de servicios previamente confirmado: MariaDB `db` saludable y OJS `web` iniciado; `worker` y `scheduler` permanecen detenidos.
