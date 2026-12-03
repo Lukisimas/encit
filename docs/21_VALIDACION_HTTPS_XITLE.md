@@ -313,3 +313,16 @@ La salida de `Installer.php` confirma que `getParam($name)` devuelve únicamente
 **Hipótesis pendiente:** hay que verificar cómo `InstallForm` procesa los datos POST y cómo el controlador/objeto instalador construye `$this->params`. El valor predeterminado vacío no demuestra por sí solo que el POST lo haya sobrescrito o que se haya perdido.
 
 Inspección de sólo lectura; no se reenvió el formulario ni se modificaron archivos, credenciales, datos o servicios.
+
+
+## Respaldo previo al reinicio controlado de MariaDB PROD (3-dic-2026)
+
+Por autorización expresa del usuario, se detuvieron únicamente los servicios `web` y `db` del proyecto `encit-revista-prod`. El directorio persistente de MariaDB `/srv/encit/data/revista/prod/mariadb` se respaldó antes de cualquier recreación:
+
+- Archivo: `/root/encit-revista-prod-mariadb-pre-reset-20261203-134338.tar`
+- Tamaño reportado: 150 MiB
+- Permisos reportados: `0600`, propietario `root:root`
+- `tar -tf` terminó correctamente (archivo legible).
+- SHA-256 reportado: `7620ef69a0274e53a8ac35a34e2fb4d238569960b47025ff2c832be1d50126bf`
+
+Al documentar este hito, `web` y `db` permanecen detenidos. No se ha borrado ni recreado el directorio de MariaDB; `config.inc.php`, `files`, `public` y `cache` se conservan. `worker` y `scheduler` no se han iniciado.
