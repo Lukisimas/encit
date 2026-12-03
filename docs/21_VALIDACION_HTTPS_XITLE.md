@@ -225,3 +225,19 @@ La búsqueda limitada de `config/database.php` bajo `/var/www/html` no devolvió
 **Conclusión:** se localizó el autoloader de PKP y se confirmó que la fachada DB de Laravel está disponible, pero todavía no se ha inicializado el contenedor de la aplicación ni inspeccionado la conexión efectiva usada por `DB::connection()`. Por tanto, la causa del error de autenticación durante el envío del instalador sigue sin determinarse.
 
 Las pruebas fueron de sólo lectura. No se modificaron archivos, credenciales, permisos, datos ni servicios; no se reenvió el formulario y no se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
+
+## Validación de la conexión Laravel con el bootstrap real de OJS (3-dic-2026)
+
+Se ejecutó una prueba PHP de sólo lectura dentro del contenedor `web`, inicializando el entorno mediante el archivo real `/var/www/html/lib/pkp/includes/bootstrap.php` (con `INDEX_FILE_LOCATION` definido como lo hace `index.php`). La prueba no llamó a `Application::execute()` ni al instalador.
+
+Laravel reportó:
+
+- Conexión predeterminada: `mysql`.
+- Driver: `mysql`; clase resuelta: `Illuminate\\Database\\MySqlConnection`.
+- Host: `db`; base: `ojs`; usuario: `ojs`.
+- Contraseña presente en la configuración efectiva (su valor no se imprimió).
+- Consulta `SELECT CURRENT_USER(), DATABASE()`: correcta; MariaDB devolvió `ojs@%` y base `ojs`.
+
+**Conclusión:** el bootstrap real de OJS configura Laravel con los parámetros esperados y la conexión Laravel autentica correctamente desde el contenedor web. Esto descarta, para esta ejecución de diagnóstico, que Laravel esté usando un host, usuario, base o contraseña ausentes/distintos, y confirma que el fallo anterior no se reproduce al inicializar el bootstrap y consultar la base. La causa del rechazo registrado durante el POST del instalador sigue pendiente; todavía no se ha reproducido el contexto exacto de esa petición.
+
+No se imprimieron secretos ni se modificaron archivos, credenciales, permisos, datos o servicios. No se reenvió el formulario ni se creó el esquema OJS. Los servicios `worker` y `scheduler` permanecen detenidos.
