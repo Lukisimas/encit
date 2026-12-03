@@ -1700,3 +1700,38 @@ Al final de la consola también apareció el mensaje informativo `[Gitea] do not
 ### Alcance
 
 Esta ejecución corresponde a construcción, pruebas de humo, publicación de imagen y archivado del manifiesto. No se reportó despliegue ni modificación de OJS TEST o PROD. El digest registrado identifica el artefacto publicado; no implica que se haya descargado o desplegado en producción.
+
+## 53. Despliegue de nueva imagen OJS en TEST
+
+**Fecha:** 3 de diciembre de 2026.
+
+Después de la publicación exitosa registrada en la sección 52, el administrador autorizó desplegar primero en TEST (`pruebas`). Se revisó la configuración del proyecto Compose `/srv/encit/apps/revista/dev/deploy/testing`:
+
+- El servicio web utiliza la variable obligatoria `IMAGE` del archivo local `.env`.
+- La referencia anterior del contenedor web era `git.infra.encit.unam.mx/encit/revista@sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`.
+- La variable `IMAGE` contenía inicialmente la etiqueta local mutable `encit/revista:ojs-3.5.0-6-test`.
+- MariaDB conserva la imagen fijada `mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+
+### Cambio aplicado y resultado reportado
+
+Se sustituyó únicamente el valor `IMAGE` de `.env` por la referencia inmutable publicada por Jenkins:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+El administrador compartió esta salida:
+
+- `docker compose pull web`: descarga de la imagen completada (`Pulled`).
+- `docker compose config --quiet`: terminó sin error.
+- `docker compose up -d --no-deps --force-recreate web`: terminó correctamente y reportó `Container encit-revista-test-web-1 Started`.
+
+### Alcance y estado de validación
+
+- Se actualizó/recreó exclusivamente el servicio web de OJS en TEST.
+- No se recreó ni modificó el servicio MariaDB; no se reportaron cambios a sus datos ni a los volúmenes persistentes.
+- No se modificó PROD, DNS, firewall, proxy ni Jenkins.
+- No se ejecutaron migraciones ni tareas de instalación de OJS.
+- La salida confirma descarga y arranque del contenedor con la nueva referencia; no incluye una comprobación posterior de disponibilidad HTTP ni evidencia de que OJS haya completado su inicialización.
+
+El digest nuevo queda desplegado en el contenedor web de TEST según la operación reportada. La validación funcional posterior permanece pendiente. Este despliegue no autoriza ni implica la promoción a PROD.
