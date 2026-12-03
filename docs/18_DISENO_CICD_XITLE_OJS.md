@@ -1994,3 +1994,29 @@ Para PROD se añadieron requisitos de SMTP autenticado: `SMTP_SECURITY=tls`, `SM
 
 **Alcance:** sólo se modificó el archivo local del checkout de Gitea. No se ejecutó el generador, no se creó ni modificó `config.inc.php`, no se inició ningún servicio y no se probó SMTP. El cambio local todavía no está publicado en Gitea.
 
+
+
+## 62. Generación de configuración OJS en PROD (3-dic-2026)
+
+Se ejecutó en el host `produccion` el generador instalado en
+`/srv/encit/apps/revista/prod/generate-config.sh`, usando el archivo
+`.env` local de PROD. El administrador confirmó:
+
+- `config.inc.php` creado de forma exclusiva; no se sobrescribió una
+  configuración previa.
+- Se preservó el template oficial incluido en la imagen OJS seleccionada y
+  se aplicaron las directivas acordadas.
+- Se generaron los secretos de aplicación sin mostrarlos ni incorporarlos
+  a la documentación.
+- `installed=Off` y `sandbox=Off`.
+- Los ejecutores integrados de tareas y trabajos quedaron desactivados.
+
+La imagen seleccionada fue
+`git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+La configuración SMTP productiva usa el host `smtp.gmail.com`, puerto 587
+y autenticación TLS; no se documentan usuario ni contraseña.
+
+**Alcance y estado:** se generó únicamente el archivo de configuración. Esta
+acción no inició contenedores OJS, MariaDB, worker ni scheduler; tampoco
+completó el instalador web ni validó el envío/autenticación SMTP. El generador
+adaptado permanece como cambio local no publicado en Gitea `encit/revista`.
