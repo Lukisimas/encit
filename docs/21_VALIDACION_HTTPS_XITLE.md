@@ -127,3 +127,16 @@ Estado al momento de esta confirmación:
 - Página del instalador accesible en español mediante HTTPS.
 - Instalación OJS aún pendiente; no se ha confirmado creación de la cuenta administradora.
 - Los servicios `worker` y `scheduler` permanecen sin iniciar.
+
+
+## Revisión de parámetros de configuración antes de la instalación (3-dic-2026)
+
+Se revisó la salida filtrada de `config.inc.php` proporcionada por el administrador, sin exponer contraseñas ni claves. Los valores observados incluyen:
+
+- URL base: `https://xitle.encit.unam.mx`; zona horaria: `America/Mexico_City`.
+- Base de datos: driver `mysqli`, host `db`, base y usuario `ojs`.
+- Archivos: `/var/ojs-files` para el directorio privado y `public` para los archivos públicos.
+- HTTPS obligatorio; SMTP habilitado con `smtp.gmail.com:587` y autenticación TLS.
+- `installed = Off` y `sandbox = Off`.
+
+**Punto pendiente:** la directiva `[i18n] locale = en` todavía indica inglés, aunque el administrador accede al instalador mediante la ruta con segmento `/es/`. Antes de instalar debe seleccionarse español como idioma principal en el asistente, si está disponible, y confirmarse que la selección se conserve. No se modificó `config.inc.php`, no se ejecutó el instalador y no se crearon credenciales administrativas. La contraseña de base de datos y las credenciales SMTP no se mostraron ni documentaron.
