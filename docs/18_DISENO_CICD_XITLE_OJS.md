@@ -1790,3 +1790,48 @@ La plantilla `repos/revista/deploy/production/.env.example` se documentó previa
 - No se copiaron la base de datos, configuración, archivos ni secretos de TEST a PROD.
 - No se ejecutaron descargas de imágenes en PROD, `docker compose up`, migraciones ni instalación de OJS.
 - La promoción permanece pendiente de revisar el estado actual del host, resolver la referencia antigua en la fuente operativa y recibir autorización explícita para ejecutar el despliegue.
+
+
+## 55. Preflight inicial del host PROD para primera instalación OJS
+
+**Fecha:** 3 de diciembre de 2026.
+
+El administrador ejecutó un preflight de sólo lectura en el host `produccion` para preparar la primera instalación de OJS. Se confirma expresamente que PROD no tiene OJS instalado; no se trata de una actualización de una instancia existente como en TEST.
+
+### Estado del host y plataforma
+
+- Host: `produccion`, Debian GNU/Linux 13 (trixie).
+- Docker Engine cliente/servidor: `29.7.2`; Docker Compose: `v5.5.0`.
+- El único proyecto Compose activo es `encit-production-platform`, con archivo `/srv/encit/platform/production/docker-compose.yml` y un único servicio `proxy`.
+- El único contenedor reportado es `encit-production-platform-proxy-1`, imagen `nginx:1.30.4`, activo y publicando TCP 80/443.
+- No se reportaron contenedores OJS ni MariaDB.
+- Existe la red Docker `encit_prod_edge`, bridge, subnet `172.18.0.0/16`.
+- Los puertos TCP 80, 443 y 22 están en escucha; no se reportaron otros puertos en escucha.
+
+### Almacenamiento y directorios persistentes
+
+- `/`: ext4, 415 GB, aproximadamente 390 GB disponibles.
+- `/data`: ext4, 66 TB, aproximadamente 62 TB disponibles.
+- Los directorios previstos existen y aparecen vacíos en la inspección de primer nivel (4 KiB cada uno):
+  - `/srv/encit/data/revista/prod/mariadb`
+  - `/srv/encit/data/revista/prod/config`
+  - `/srv/encit/data/revista/prod/cache`
+  - `/data/encit/data/revista/prod/files`
+  - `/data/encit/data/revista/prod/public`
+- MariaDB: UID:GID numérico `999:999`, modo `750`. El host resuelve localmente el GID 999 como `systemd-journal`; esto es una etiqueta local y no cambia la identidad numérica. No se modificaron propietarios ni permisos.
+- Directorios OJS: UID:GID `33:33` (`www-data`), modo `750`.
+
+### Compose y preparación de OJS
+
+- El único Compose encontrado bajo `/srv/encit/platform/production` es el de la plataforma/proxy.
+- No se encontró un Compose de OJS instalado en el host bajo `/srv/encit` (excluyendo el árbol de datos).
+- La estructura local de producción contiene el Compose del proxy, una copia de respaldo, configuración Nginx, scripts y unidades systemd de Certbot; no se reportó un proyecto Compose de Revista Xitle.
+- El preflight no descargó imágenes, no creó ni inició servicios, no alteró archivos, permisos, redes, proxy, DNS ni firewall.
+
+### Conclusión y pendientes
+
+PROD está preparado a nivel de host, red perimetral y creación previa de directorios vacíos, pero **OJS y MariaDB aún no están desplegados**. La primera instalación requerirá preparar el proyecto Compose OJS en una ruta local que deberá confirmarse, configurar un `.env` exclusivo de PROD y generar la configuración inicial de OJS con secretos propios; no se debe reutilizar la configuración ni los datos de TEST.
+
+Antes de ejecutar la instalación deben revisarse los manifiestos operativos versionados en Gitea `encit/encit-infrastructure` y resolver la discrepancia ya registrada en la sección 54: la plantilla `.env.example` todavía referencia el digest anterior `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`, mientras que el candidato probado funcionalmente en TEST es `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`. Cualquier modificación de la fuente operativa Gitea o del host requiere autorización específica.
+
+No se inicializó MariaDB, no se generó `config.inc.php`, no se ejecutó el instalador OJS ni se creó una cuenta administrativa. La promoción/primera instalación continúa sin ejecutar y requiere autorización explícita.
