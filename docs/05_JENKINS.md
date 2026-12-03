@@ -66,3 +66,49 @@ El workflow `Validate infrastructure package` se ejecuta en cada Pull Request y 
 la configuración de Compose para los entornos declarados mediante sus archivos
 `.env.example`. Un resultado verde confirma validaciones estáticas; no acredita conectividad
 SSH, membresía real de `deploy`, acceso a Docker en los hosts ni disponibilidad de servicios.
+
+## Estado de aprovisionamiento SSH para TEST (3-dic-2026)
+
+La comprobación operativa compartida por el administrador confirmó que, en el host
+`pruebas` (`10.129.100.2`), la cuenta local `deploy` no existe: `id deploy`
+respondió `no such user`. El administrador confirmó también que la credencial Jenkins
+`control-deploy-ssh` no existe. Por tanto, el canal Jenkins → SSH → Docker del host
+TEST todavía no está aprovisionado y no se ha validado una conexión remota de despliegue.
+
+Esta comprobación no determina el estado de `deploy` ni de
+`production-deploy-ssh` en el host productivo; ambos permanecen fuera del alcance de
+esta verificación. Tampoco implica que Jenkins deba conectarse al Docker-in-Docker para
+desplegar: DinD continúa siendo el daemon aislado de build, mientras que el despliegue
+remoto previsto utiliza el Docker Engine del host TEST a través de SSH.
+
+### Secuencia de aprovisionamiento propuesta para TEST
+
+1. En una sesión administrativa del host `pruebas`, comprobar los grupos `deploy` y
+   `docker`, crear la cuenta técnica `deploy` si no existe y añadirla al grupo
+   `docker`. No conceder sudo general. La pertenencia a `docker` equivale en la
+   práctica a privilegios root y debe tratarse como acceso privilegiado.
+2. Generar un par Ed25519 dedicado a TEST en un equipo administrativo confiable. Proteger
+   la clave privada con frase de paso; no generarla dentro del repositorio ni guardarla en
+   Gitea, GitHub, el workspace del job o archivos compartidos. No reutilizar la clave de
+   PROD.
+3. Instalar únicamente la clave pública en
+   `/home/deploy/.ssh/authorized_keys` del host TEST. Verificar propietario
+   `deploy:deploy`, directorio `.ssh` en modo `0700` y archivo
+   `authorized_keys` en modo `0600`.
+4. En Jenkins, crear una credencial de tipo **SSH Username with private key**, con ID
+   `control-deploy-ssh`, usuario `deploy`, clave privada y frase de paso. Darle el
+   ámbito mínimo que permita usarla al job de despliegue; no almacenar la clave privada
+   en el repositorio ni imprimirla en logs.
+5. Fijar y verificar la host key SSH de `10.129.100.2`; no desactivar la comprobación
+   de identidad del servidor ni aceptar automáticamente una clave no verificada.
+6. Probar desde el contexto del job una conexión SSH de sólo lectura y confirmar la
+   identidad remota. Después, validar `docker info` y
+   `docker compose version` como `deploy`, sin sudo. Estas pruebas no deben ejecutar
+   `docker compose pull`, `up`, `down` ni modificar servicios.
+7. Documentar los resultados observados antes de habilitar cualquier etapa de despliegue.
+
+**Límite operativo:** esta sección registra el estado y el procedimiento propuesto; no
+afirma que la cuenta, las claves o la credencial ya se hayan creado. No se han ejecutado
+cambios en `pruebas`, Jenkins, PROD ni en los servicios OJS/MariaDB. La autorización
+para aprovisionar el acceso no constituye por sí sola autorización para desplegar o
+reiniciar servicios.
