@@ -1976,3 +1976,21 @@ Esto confirma que el template de la imagen incluye las directivas necesarias par
 
 **Estado:** inspección de template completada. Todavía no se ha generado `config.inc.php`, iniciado OJS/MariaDB ni probado SMTP. El generador existente requiere adaptación para aceptar `OJS_IMAGE` y las variables SMTP productivas, conservando el comportamiento de TEST.
 
+
+## 61. Adaptación local del generador para TEST y PROD
+
+**Fecha:** 3 de diciembre de 2026.
+
+Se adaptó localmente `deploy/scripts/generate-config.sh` en el checkout de Gitea `encit/revista`, sin publicar cambios en ese repositorio. La modificación permite seleccionar la referencia de imagen según el entorno:
+
+- TEST continúa usando `IMAGE`.
+- PROD usa `OJS_IMAGE`.
+- El generador exige que se defina exactamente una de las dos variables.
+- La inspección de la imagen local y la creación del contenedor temporal para extraer `config.TEMPLATE.inc.php` usan la referencia seleccionada.
+
+Para PROD se añadieron requisitos de SMTP autenticado: `SMTP_SECURITY=tls`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`. La configuración generada activa `smtp_auth`, usuario y contraseña SMTP, `default_envelope_sender` y `force_default_envelope_sender=On`. Los valores sensibles no se incorporan a esta documentación.
+
+**Validación local reportada:** sintaxis Bash y Python correctas. La inspección del archivo confirmó la selección TEST/PROD, la referencia de imagen aplicada a Docker y las directivas SMTP productivas. SHA-256 del archivo modificado: `8dab08ef9ad01736c1c50f672773fbd2ad26cf80a68b0ef1c1d5ae26db938275`.
+
+**Alcance:** sólo se modificó el archivo local del checkout de Gitea. No se ejecutó el generador, no se creó ni modificó `config.inc.php`, no se inició ningún servicio y no se probó SMTP. El cambio local todavía no está publicado en Gitea.
+
