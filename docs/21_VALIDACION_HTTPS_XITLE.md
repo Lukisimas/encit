@@ -345,3 +345,9 @@ Después de apartar el directorio de datos anterior y crear el directorio vacío
 Una consulta de sólo lectura a `information_schema.SCHEMATA` y `mysql.user`, ejecutada como root dentro del contenedor sin imprimir contraseñas, devolvió la base `ojs` y el usuario `ojs` con host `%`. Esto confirma que la inicialización de MariaDB creó la base y la cuenta esperadas. No se ha comprobado todavía la autenticación de `ojs` desde el contenedor web contra esta instancia recién creada.
 
 Al cierre de esta validación, sólo `db` está iniciado. `web`, `worker` y `scheduler` permanecen detenidos. Se conservan el respaldo TAR y el directorio de datos anterior; no se han eliminado. No se modificaron `config.inc.php`, `files`, `public` ni `cache`.
+
+## Validación de conexión OJS con la MariaDB reinicializada (3-dic-2026)
+
+Tras iniciar exclusivamente los servicios `db` y `web` (sin iniciar `worker` ni `scheduler`), se ejecutó una prueba PDO desde el contenedor `web` usando los parámetros de `/var/www/html/config.inc.php`, sin imprimir credenciales. Resultado: conexión exitosa; `CURRENT_USER()` devolvió `ojs@%`; y la instrucción `SET time_zone = '-06:00'` se ejecutó correctamente.
+
+La prueba confirma que las credenciales de la configuración OJS autentican contra la instancia MariaDB recién inicializada y que la operación SQL que había fallado durante el instalador funciona desde el contenedor web. La instalación OJS todavía no se ha reintentado; este resultado no demuestra por sí solo que el formulario de instalación haya concluido.
