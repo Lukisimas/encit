@@ -1735,3 +1735,9 @@ El administrador compartió esta salida:
 - La salida confirma descarga y arranque del contenedor con la nueva referencia; no incluye una comprobación posterior de disponibilidad HTTP ni evidencia de que OJS haya completado su inicialización.
 
 El digest nuevo queda desplegado en el contenedor web de TEST según la operación reportada. La validación funcional posterior permanece pendiente. Este despliegue no autoriza ni implica la promoción a PROD.
+
+### Confirmación funcional posterior
+
+Después del despliegue, el administrador confirmó que `https://xitle.test.encit.unam.mx/` funciona correctamente. Con esta prueba reportada se da por validado funcionalmente el servicio OJS en TEST con el digest indicado en esta sección.
+
+La confirmación corresponde únicamente al entorno TEST; no representa autorización ni validación de un despliegue en PROD.
