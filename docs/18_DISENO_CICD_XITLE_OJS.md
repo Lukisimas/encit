@@ -1467,3 +1467,42 @@ grep -Fqx 'ARG OJS_VERSION=3.5.0-6' Dockerfile
 - La siguiente ejecución deberá realizarse después de confirmar que el Jenkinsfile corregido está disponible desde la rama `main` del repositorio de infraestructura.
 
 La corrección reportada aún no se considera validada por Jenkins. Esta documentación registra el fallo observado y el cambio informado; no modifica ni sincroniza el repositorio operativo Gitea.
+
+
+## 46. Segundo intento Jenkins: guard de rama incompatible con Pipeline from SCM
+
+**Fecha:** 2 de diciembre de 2026.
+
+Después de la corrección reportada en la sección 45, el administrador volvió a ejecutar el job persistente `revista-xitle`. Jenkins obtuvo el Jenkinsfile desde `repos/revista/ci/Jenkinsfile` del repositorio Gitea `encit/encit-infrastructure` y realizó correctamente el checkout SCM de la rama `main`.
+
+La consola identificó la revisión de infraestructura `5732e104299b9ddcbd55e0c23045edac00290611`, cuyo mensaje de commit fue «Error de compilación Groovy y corrección reportada». La compilación Groovy ya no falló y el pipeline comenzó a ejecutarse.
+
+### Error observado
+
+La etapa `Guard: main only` terminó inmediatamente con el mensaje:
+
+```text
+ERROR: Este pipeline sólo construye y publica desde main.
+```
+
+Todas las etapas posteriores —verificación del agente Docker, checkout de la aplicación, validación del contrato, build, smoke tests y publicación/archivo del manifiesto— quedaron omitidas por el fallo previo.
+
+### Análisis
+
+El job está configurado como **Pipeline from SCM**, no como **Multibranch Pipeline**. En este tipo de job, `BRANCH_NAME` no está garantizada como variable de entorno; es una variable característica del contexto Multibranch. Por ello, un guard que dependa exclusivamente de `BRANCH_NAME == 'main'` puede rechazar la ejecución aunque el SCM del job haya obtenido correctamente `main`.
+
+La evidencia de consola demuestra el checkout de `refs/remotes/origin/main`, pero no muestra el valor de `GIT_BRANCH` ni el código exacto del guard ejecutado. La causa es consistente con el tipo de job y debe confirmarse revisando la condición actual del Jenkinsfile.
+
+### Corrección propuesta y alcance
+
+Para este job, el guard debe comprobar la rama usando una referencia disponible en el checkout SCM de Pipeline from SCM —por ejemplo, validar explícitamente `GIT_BRANCH` con el valor esperado `origin/main`— o cambiar el job a Multibranch y conservar entonces `BRANCH_NAME`. No se debe eliminar la protección de rama.
+
+Antes de editar, revisar el bloque completo del guard y las variables disponibles en este job. Después de corregirlo, publicar el Jenkinsfile en `main` de Gitea y volver a ejecutar el job.
+
+- El build terminó en estado `FAILURE` durante el guard de rama.
+- No se verificó disponibilidad del agente Docker ni se hizo checkout de la aplicación.
+- No se construyó ni publicó imagen y no se archivó `release-manifest.json`.
+- No se modificó OJS TEST ni PROD.
+- No se ha validado todavía el pipeline completo.
+
+Este registro documenta el segundo fallo observado. No modifica ni sincroniza el repositorio operativo Gitea.
