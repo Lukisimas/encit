@@ -265,3 +265,18 @@ Se inspeccionó código fuente de sólo lectura dentro del contenedor `web`:
 La inspección confirma que la conexión Laravel depende de los valores leídos por PKP desde `config.inc.php`. La prueba aislada ya validó la conexión y `SET time_zone` usando el bootstrap real. Todavía falta contrastar la carga de configuración y el ciclo de ejecución de una petición HTTP del instalador para explicar por qué los POST anteriores registraron un error de autenticación que no se reproduce en las pruebas independientes.
 
 No se modificaron archivos, configuración, credenciales, datos ni servicios; no se envió otra petición POST al instalador.
+
+
+## Detalle del ciclo HTTP del instalador y carga de configuración (3-dic-2026)
+
+Se amplió la inspección de sólo lectura del código fuente de OJS/PKP a partir de la salida compartida:
+
+- **PKPContainer::loadConfiguration()** (líneas 359–387) obtiene el driver con getDatabaseDriverName() y construye database.default y database.connections[$driver] con valores de Config::getVar('database', ...). Incluye host, base, usuario, puerto, socket y contraseña.
+- **PKPApplication::__construct()** llama a initializeLaravelContainer(). Este método registra PKPContainer y proveedores, carga configuración y llama a initializeTimeZone().
+- **PKPApplication::initializeTimeZone()** sincroniza la zona horaria de la base sólo cuando Application::isInstalled() devuelve verdadero. Como la instalación aún no está completada, esa ruta no ejecuta la sentencia durante el bootstrap inicial.
+- **PKPApplication::execute()** delega la petición al dispatcher (dispatch($this->getRequest())); el código inspeccionado no muestra una modificación de credenciales en ese método.
+- **PKPInstall::initializeDatabaseTimeZone()** se ejecuta dentro del flujo de instalación, calcula el offset de la zona elegida en el formulario, determina el tipo de conexión y llama a DB::statement(). Su catch (Exception) convierte cualquier excepción en el mensaje Failed to set database timezone.
+
+**Conclusión acotada:** la configuración Laravel construida por PKP procede de config.inc.php; el bootstrap y la sentencia aislada ya fueron probados con éxito. El código inspeccionado no aporta evidencia de que execute() altere las credenciales. La diferencia que origina el error observado en los POST no queda explicada por estas lecturas; hace falta instrumentar o inspeccionar el estado de la conexión en el contexto exacto de la petición de instalación antes de atribuir una causa.
+
+No se envió otra petición HTTP, no se modificaron archivos del servidor, credenciales, datos ni servicios. worker y scheduler siguen sin autorización de arranque.
