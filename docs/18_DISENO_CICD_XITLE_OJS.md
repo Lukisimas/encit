@@ -1741,3 +1741,52 @@ El digest nuevo queda desplegado en el contenedor web de TEST según la operaci�
 Después del despliegue, el administrador confirmó que `https://xitle.test.encit.unam.mx/` funciona correctamente. Con esta prueba reportada se da por validado funcionalmente el servicio OJS en TEST con el digest indicado en esta sección.
 
 La confirmación corresponde únicamente al entorno TEST; no representa autorización ni validación de un despliegue en PROD.
+
+## 54. Preparación de promoción de OJS a PROD (sin ejecutar)
+
+**Fecha:** 3 de diciembre de 2026.
+
+Después de desplegar la imagen en TEST y recibir la confirmación del administrador de que `https://xitle.test.encit.unam.mx/` funciona correctamente, se prepara la promoción controlada a PROD. Esta sección registra el candidato y los pasos/condiciones previos; **no autoriza ni registra un despliegue en producción**.
+
+### Artefacto candidato
+
+- Aplicación: OJS `3.5.0-6`.
+- Repositorio de aplicación: `encit/revista`.
+- Commit de aplicación: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Referencia inmutable: `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- El mismo digest fue publicado por Jenkins, descargado y desplegado en TEST; el administrador confirmó el funcionamiento de la URL de TEST.
+
+### Configuración de PROD conocida
+
+- Host: `produccion`, VLAN 51, dirección `10.129.101.2`.
+- Proyecto Compose operativo previsto: `/srv/encit/platform/production/repos/revista` (confirmar ruta efectiva antes de operar).
+- Compose versionado en Gitea: `repos/revista/deploy/production/docker-compose.yml`.
+- Plantilla versionada: `repos/revista/deploy/production/.env.example`.
+- Directorios persistentes previstos para MariaDB, configuración y caché: `/srv/encit/data/revista/prod/{mariadb,config,cache}`.
+- Directorios persistentes previstos para archivos privados y públicos: `/data/encit/data/revista/prod/{files,public}`.
+- Imagen MariaDB fijada en Compose: `mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+- La red externa de publicación prevista es `encit_prod_edge`; MariaDB y los procesos worker/scheduler deben permanecer en la red interna de OJS, sin publicar el puerto 3306.
+- El proxy de producción ya tiene configurado el upstream `revista-prod-web`; el HTTPS público puede responder 503 mientras el upstream no exista.
+
+### Discrepancia que debe resolverse antes de PROD
+
+La plantilla `repos/revista/deploy/production/.env.example` se documentó previamente con el digest anterior `sha256:c4aac4a04211325b13692a72f622cbbf0178653e707f8fbf965cabe9256deda7`. Por tanto, antes de la promoción se debe actualizar y revisar la referencia `OJS_IMAGE` en la fuente operativa Gitea `encit/encit-infrastructure` para que apunte al digest candidato de esta sección. Esa actualización requiere autorización operativa específica y no se ha realizado como parte de esta preparación. El `.env` real de PROD debe configurarse localmente con valores propios y secretos; no copiar el `.env` de TEST ni publicar sus valores.
+
+### Secuencia propuesta para la ventana de promoción
+
+1. Confirmar el estado actual de PROD y el alcance de la ventana: contenedores, proyecto Compose, rutas, permisos, configuración OJS existente y estado del proxy. No asumir que el estado reportado en una revisión anterior sigue vigente.
+2. Revisar en Gitea `main` los tres archivos de producción y el Jenkinsfile; verificar que el Compose resuelva la imagen web, worker y scheduler al mismo digest candidato y conserve MariaDB fijada, redes y montajes previstos.
+3. Verificar que existan respaldos recuperables y recientes de cualquier base de datos, configuración y archivos de OJS que ya existan en PROD. Si PROD está vacío, confirmar explícitamente ese estado antes de inicializarlo. No borrar ni sobrescribir datos.
+4. Preparar el `.env` local de PROD con URL pública, credenciales exclusivas de producción, rutas persistentes, SMTP y `OJS_IMAGE` fijado al digest candidato. Mantenerlo protegido y no mostrar secretos.
+5. Validar `docker compose config --quiet` sin iniciar servicios; revisar que la resolución de imágenes sea la esperada y que MariaDB no tenga puertos publicados.
+6. En la ventana autorizada, descargar las imágenes y aplicar únicamente el alcance aprobado. No ejecutar migraciones, instalador, tareas de scheduler ni inicialización de credenciales administrativas sin autorización y plan específicos.
+7. Validar el arranque y la integración con el proxy; después realizar una comprobación funcional de la URL pública y registrar resultados.
+8. Documentar resultados y cualquier desviación en esta rama PR. No fusionar el PR.
+
+### Límites de esta preparación
+
+- No se modificó el host `produccion`, su `.env`, sus directorios, contenedores, redes, proxy, DNS ni firewall.
+- No se modificó el Compose ni `.env.example` de Gitea en esta etapa.
+- No se copiaron la base de datos, configuración, archivos ni secretos de TEST a PROD.
+- No se ejecutaron descargas de imágenes en PROD, `docker compose up`, migraciones ni instalación de OJS.
+- La promoción permanece pendiente de revisar el estado actual del host, resolver la referencia antigua en la fuente operativa y recibir autorización explícita para ejecutar el despliegue.
