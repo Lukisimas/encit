@@ -2,44 +2,50 @@
 
 **Fecha de revisión:** 3 de diciembre de 2026  
 **Repositorio de aplicación:** Gitea `encit/revista`  
-**Rama de trabajo local:** `deploy/ojs-material-2026-12-03`  
+**Rama de trabajo:** `deploy/ojs-material-2026-12-03`  
 **Base remota observada:** `origin/main` en `21ae67c0dbfaf318b012d88f3df514cc1769188c`  
+**Commit local de material:** `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`  
 **Repositorio documental:** GitHub `Lukisimas/encit`  
 **PR documental:** [#3](https://github.com/Lukisimas/encit/pull/3)
 
 ## 1. Objetivo y alcance
 
-Registrar la revisión y actualización del material `deploy/` para OJS 3.5.0-6, manteniendo separados TEST y PROD, excluyendo secretos y respaldos, y describiendo el flujo de preparación inicial, instalación y operación posterior.
+Registrar la revisión, actualización y commit local del material `deploy/` para OJS 3.5.0-6, manteniendo separados TEST y PROD, excluyendo secretos y respaldos, y describiendo el flujo de preparación inicial, instalación y operación posterior.
 
-Esta documentación no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall ni modificaciones de producción. Las validaciones descritas fueron estáticas y no iniciaron servicios.
+Esta documentación no autoriza ni ejecuta despliegues, reinicios, migraciones, cambios de DNS, firewall ni modificaciones de producción. Las validaciones estáticas no iniciaron servicios. El commit local de Gitea no equivale a publicación remota ni a despliegue.
 
 ## 2. Estado Git de Gitea
 
 Se confirmó que el repositorio local de aplicación es `encit/revista`, distinto del repositorio de infraestructura `encit/encit-infrastructure`.
 
-La rama local de trabajo se creó correctamente desde `origin/main`:
+La rama local de trabajo se creó desde `origin/main`:
 
 - Rama: `deploy/ojs-material-2026-12-03`.
 - Base: `origin/main`.
-- HEAD base observado: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
-- El árbol de trabajo mostró los respaldos `Dockerfile.bak-*` y `deploy/` sin seguimiento.
-- No se realizó commit ni push a Gitea durante esta revisión.
+- HEAD base: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Commit local: `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`.
+- Mensaje: `Add OJS deployment material`.
+- El commit agrega exactamente cinco archivos, con 504 inserciones.
+- La comparación local reportada muestra la rama un commit adelante de `origin/main`.
+- El árbol de trabajo no muestra modificaciones pendientes de archivos versionados.
 
-La imagen endurecida OJS ya estaba integrada en `origin/main`; no se debe volver a publicar la implementación del Dockerfile como parte de esta tarea documental.
-
-## 3. Archivos de despliegue revisados
-
-El conjunto de material previsto para versionado contiene exactamente:
+El commit contiene:
 
 - `deploy/README.md`
-- `deploy/testing/compose.yaml`
-- `deploy/testing/.env.example`
 - `deploy/production/.env.example`
 - `deploy/scripts/generate-config.sh`
+- `deploy/testing/.env.example`
+- `deploy/testing/compose.yaml`
 
-Los archivos reales `.env` no forman parte del conjunto. `git check-ignore -v` confirmó que `deploy/testing/.env` y `deploy/production/.env` quedan excluidos por la regla `.gitignore: .env`.
+El push a Gitea no se ha realizado. La publicación remota queda pendiente de autorización expresa.
 
-Se identificaron respaldos locales que deben permanecer excluidos:
+La imagen endurecida OJS ya estaba integrada en `origin/main`; no se volvió a publicar el Dockerfile como parte de esta tarea.
+
+## 3. Exclusiones
+
+Los archivos reales `.env` no forman parte del commit. La comprobación previa con `git check-ignore -v` confirmó que `deploy/testing/.env` y `deploy/production/.env` quedan excluidos por la regla `.gitignore: .env`.
+
+Permanecen fuera del commit y sin seguimiento los siguientes respaldos locales:
 
 - `Dockerfile.bak-https-proxy-20261130-175740`
 - `Dockerfile.bak-php-limits-20261130-184809`
@@ -48,13 +54,13 @@ Se identificaron respaldos locales que deben permanecer excluidos:
 - `deploy/testing/compose.yaml.bak-postinstall-20261130-182409`
 - `deploy/testing/compose.yaml.bak-preinstall-20261130-180357`
 
-También deben excluirse credenciales, claves, certificados privados, `config.inc.php`, bases de datos, archivos de usuarios, cachés y demás datos persistentes. No se borró ningún respaldo.
+No se borró ningún respaldo. También deben excluirse credenciales, claves, certificados privados, `config.inc.php`, bases de datos, archivos de usuarios, cachés y demás datos persistentes.
 
-## 4. Cambios revisados en el material
+## 4. Cambios incluidos
 
 ### 4.1 README
 
-El README describe:
+El README documenta:
 
 - Separación de variables y secretos por entorno.
 - Preparación del archivo local de TEST.
@@ -65,35 +71,33 @@ El README describe:
 - Contrato esperado para el ejemplo PROD.
 - Límites de las validaciones y exclusiones de versionado.
 
-El documento advierte expresamente que el generador no debe ejecutarse sobre una instalación existente.
+Advierte que el generador no debe ejecutarse sobre una instalación existente y que el procedimiento no autoriza iniciar o reiniciar servicios.
 
-### 4.2 Ejemplo TEST
+### 4.2 Ejemplos de entorno
 
-El ejemplo conserva `IMAGE`, las variables MariaDB, las rutas persistentes TEST, `OJS_SANDBOX=Off` y SMTP hacia Mailpit. Añade:
+El ejemplo TEST conserva `IMAGE`, variables MariaDB, rutas persistentes, `OJS_SANDBOX=Off` y SMTP hacia Mailpit. Incluye:
 
 ```ini
 OJS_CONFIG_READ_ONLY=true
 ```
 
-El valor predeterminado mantiene el montaje de `config.inc.php` como solo lectura. La opción `false` queda reservada al procedimiento de instalación inicial y requiere autorización operativa específica. No se modificó el `.env` real.
+El valor predeterminado mantiene el montaje de `config.inc.php` como solo lectura. La opción `false` se reserva al procedimiento de instalación inicial y requiere autorización operativa específica. El `.env` real no se modificó.
 
-### 4.3 Ejemplo PROD
-
-Se corrigió el contrato de variables:
+El ejemplo PROD usa:
 
 - `OJS_IMAGE` en lugar de `IMAGE`.
 - `SMTP_SECURITY=tls`.
 - `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`.
-- Rutas persistentes de PROD separadas de TEST.
+- Rutas persistentes PROD separadas de TEST.
 - Imagen OJS 3.5.0-6 fijada por digest.
 
-El ejemplo contiene marcadores para credenciales y servidor SMTP; no contiene credenciales reales. El Compose operativo de producción y su contrato pertenecen a `encit/encit-infrastructure`, no a este Compose de TEST.
+Los valores sensibles son marcadores; no se incorporaron credenciales reales. El Compose operativo de producción y su contrato pertenecen a `encit/encit-infrastructure`.
 
-### 4.4 Compose TEST
+### 4.3 Compose TEST
 
-Se conservan MariaDB 11.8.9 fijada por digest, las rutas persistentes, las redes externas `ojs_internal` y `encit_control_edge`, el alias `revista-test-web` y la ausencia de publicación directa de puertos.
+Se conservan MariaDB 11.8.9 fijada por digest, rutas persistentes, redes externas `ojs_internal` y `encit_control_edge`, alias `revista-test-web` y ausencia de publicación directa de puertos.
 
-El único cambio funcional en el archivo fue parametrizar el montaje de configuración, con valor predeterminado seguro:
+El montaje de configuración quedó parametrizado con valor predeterminado seguro:
 
 ```yaml
 read_only: ${OJS_CONFIG_READ_ONLY:-true}
@@ -101,19 +105,15 @@ read_only: ${OJS_CONFIG_READ_ONLY:-true}
 
 No se ejecutó `docker compose up`, `down`, `restart` ni recreación de contenedores.
 
-### 4.5 Generador
+### 4.4 Generador
 
-El generador se mantuvo sin modificaciones. Su SHA-256 observado permaneció:
+El generador distingue TEST mediante `IMAGE` y PROD mediante `OJS_IMAGE`. Para PROD exige `SMTP_SECURITY=tls`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`.
 
-```text
-8dab08ef9ad01736c1c50f672773fbd2ad26cf80a68b0ef1c1d5ae26db938275
-```
-
-La inspección de su contrato confirmó que distingue TEST mediante `IMAGE` y PROD mediante `OJS_IMAGE`; para PROD exige `SMTP_SECURITY=tls`, `SMTP_USERNAME`, `SMTP_PASSWORD` y `SMTP_FROM_ADDRESS`. Requiere root, Docker y Python 3, inspecciona una imagen local, genera secretos sin imprimirlos y no sobrescribe un `config.inc.php` existente.
+Requiere root, Docker y Python 3; inspecciona una imagen local, genera secretos sin imprimirlos y no sobrescribe un `config.inc.php` existente. La revisión del diff detectó una oportunidad de robustecer la limpieza del temporal del template: se corrigió para que el archivo temporal se elimine también si falla la copia desde el contenedor o la lectura del template. La limpieza del contenedor temporal se conserva.
 
 ## 5. Evidencia de TEST instalada
 
-El administrador reportó la instalación de OJS completada con éxito el 3 de diciembre de 2026. Las verificaciones compartidas indicaron:
+El administrador reportó que la instalación de OJS terminó correctamente el 3 de diciembre de 2026. Las verificaciones compartidas indicaron:
 
 | Elemento | Propietario UID:GID | Modo |
 |---|---:|---:|
@@ -125,11 +125,21 @@ El administrador reportó la instalación de OJS completada con éxito el 3 de d
 | Archivos públicos | `33:33` | `0750` |
 | Caché | `33:33` | `0750` |
 
-La configuración reportó `installed=On`. No regenerar el archivo ni cambiar el montaje del contenedor existente como parte de la revisión documental.
+La configuración reportó `installed=On`. No regenerar el archivo ni cambiar el montaje del contenedor existente como parte de esta revisión.
 
-## 6. Huellas y validaciones
+## 6. Validaciones y huellas
 
-Huellas SHA-256 de los archivos revisados después de la actualización:
+Validaciones reportadas durante la preparación y el commit:
+
+- `bash -n deploy/scripts/generate-config.sh`: OK, incluida la versión con limpieza de temporal corregida.
+- `docker compose --env-file deploy/testing/.env -f deploy/testing/compose.yaml config --quiet`: OK.
+- `git check-ignore -v` para los archivos reales de entorno: confirmó exclusión.
+- `git diff --cached --check` y `git diff --check`: sin errores antes del commit.
+- Se verificó que el staging contuviera exactamente los cinco archivos previstos.
+- Se revisó el diff completo antes de autorizar el commit.
+- La inspección posterior confirmó que el commit contiene exactamente los cinco archivos previstos y que los respaldos permanecen sin seguimiento.
+
+Las huellas SHA-256 registradas antes de la última corrección del generador fueron:
 
 | Archivo | SHA-256 |
 |---|---|
@@ -137,20 +147,18 @@ Huellas SHA-256 de los archivos revisados después de la actualización:
 | `deploy/testing/.env.example` | `910f5257646824d29e0d3ee7363b87151972be8e3726d70626813bef2ee83a0d` |
 | `deploy/production/.env.example` | `42fc1646c06945547db6cedf7275857d0ee475c72029f46e6fe4319fdcadc93b` |
 | `deploy/testing/compose.yaml` | `84166f1ff5b906af9eee50f4e7950a93ac5f5b268c62e6152a20b0a39abd0b6a` |
-| `deploy/scripts/generate-config.sh` | `8dab08ef9ad01736c1c50f672773fbd2ad26cf80a68b0ef1c1d5ae26db938275` |
 
-Validaciones reportadas:
-
-- `bash -n deploy/scripts/generate-config.sh`: OK.
-- `docker compose --env-file deploy/testing/.env -f deploy/testing/compose.yaml config --quiet`: OK.
-- `git check-ignore -v` para los archivos reales de entorno: confirmó exclusión.
-- El Compose se leyó con privilegios administrativos porque tiene propietario `root:root`, modo `0640`.
-- No se iniciaron ni reiniciaron servicios durante estas validaciones.
+La huella del generador no se consigna porque el archivo recibió después la corrección de limpieza del temporal y no se volvió a calcular su SHA-256. No se iniciaron ni reiniciaron servicios durante estas validaciones.
 
 ## 7. Estado de publicación y siguientes pasos
 
-La actualización local del material fue revisada, pero al registrar esta evidencia aún no se había confirmado un commit ni push a Gitea. Por tanto, no se afirma que los cinco archivos estén publicados en el remoto.
+El material está confirmado en un commit local de la rama `deploy/ojs-material-2026-12-03` de Gitea. El commit es:
 
-El siguiente paso en Gitea es revisar el diff completo, preparar staging solo con los cinco archivos enumerados y verificar que no entren respaldos ni archivos reales `.env`. El commit y push a Gitea requieren autorización expresa separada.
+```text
+ae3f15ba62678c66c7b9839f07ffe15c1cc39c53
+Add OJS deployment material
+```
 
-Este documento registra los resultados reportados por el administrador y la revisión documental en GitHub. No representa inspección directa de los servidores ni despliegue de cambios.
+El push a Gitea está pendiente de autorización expresa; por tanto, no se afirma que los cinco archivos estén publicados en el remoto. El PR documental #3 de GitHub se actualizará con esta evidencia, pero permanece abierto y no se fusiona.
+
+Este documento registra resultados reportados por el administrador y la revisión del repositorio local. No representa inspección directa de los servidores ni despliegue de cambios.
