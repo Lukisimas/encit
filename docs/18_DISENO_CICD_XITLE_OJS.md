@@ -2114,3 +2114,40 @@ detenidos. No se ejecutó el instalador, no se creó una cuenta administrativa
 ni se validó SMTP. La siguiente comprobación pendiente es acceder a
 `https://xitle.encit.unam.mx` y confirmar la respuesta de OJS/instalador
 antes de autorizar cualquier otro servicio.
+
+
+## 66. Diagnóstico inicial del HTTP 503 entre el proxy PROD y OJS (3-dic-2026)
+
+Después del inicio autorizado de los servicios `db` y `web`, el acceso público a
+`https://xitle.encit.unam.mx/` devolvió una página `503 Service Temporarily
+Unavailable` de Nginx. Se realizaron comprobaciones de sólo lectura en
+`produccion`:
+
+- Los logs de `encit-revista-prod-web-1` mostraron el arranque normal de
+  Apache 2.4.71 con PHP 8.3.37.
+- El estado del contenedor web fue reportado como
+  `status=running`, `health=sin-healthcheck`, `exit=0`.
+- Una solicitud HTTP a `http://127.0.0.1/` desde el propio contenedor web
+  devolvió `HTTP/1.1 302 Found` y cuerpo de respuesta. Esto confirma que
+  Apache/OJS atiende una solicitud local, pero no valida la comunicación
+  desde el proxy ni el acceso público.
+- La configuración efectiva de Nginx declara
+  `error_log /var/log/nginx/error.log warn;`. Se comprobó que ese archivo
+  es un enlace simbólico a `/dev/stderr`.
+- Una consulta a los logs Docker del proxy, limitada a los últimos 30 minutos
+  y filtrada por mensajes típicos de fallo de upstream/conexión, no devolvió
+  coincidencias.
+- En el access log se observaron solicitudes externas automatizadas con
+  formatos ajenos a HTTP y método `CONNECT`, ambas rechazadas con HTTP 400.
+  Esos registros no explican el 503 de Xitle.
+
+**Estado del diagnóstico:** no se ha identificado todavía la causa raíz del
+503. La evidencia apunta a que el proceso web responde localmente, pero aún no
+se ha comprobado la resolución/conectividad del upstream desde el contenedor
+proxy. La ausencia de coincidencias en el filtro de logs no demuestra que el
+proxy pueda alcanzar OJS.
+
+**Alcance:** las comprobaciones fueron de sólo lectura. No se modificaron
+Nginx, redes Docker, DNS, firewall ni Compose; tampoco se reiniciaron
+contenedores. Los servicios `worker` y `scheduler` continúan sin
+autorización de inicio y no deben arrancarse durante este diagnóstico.
