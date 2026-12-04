@@ -212,3 +212,40 @@ el commit de la aplicación. El pipeline construyó y publicó la imagen, pero n
 ejecutó despliegue ni modificó servicios OJS/MariaDB. El job de despliegue
 TEST sigue pendiente de validación y ejecución; cualquier operación mutable
 de despliegue requiere autorización expresa e independiente.
+
+
+## Preparación operativa del Pipeline `despliegue-revista-test` (4-dic-2026)
+
+La implementación inicial se define como Pipeline independiente y de sólo lectura.
+Debe aceptar el número del build origen mediante el parámetro `SOURCE_BUILD`
+(inicialmente `7`) y recuperar únicamente `release-manifest.json` desde
+`revista-xitle` mediante Copy Artifact. Antes de cualquier conexión remota debe
+validar, sin confiar en el nombre del artefacto por sí solo:
+
+- `schema_version = 1`, `build.number = SOURCE_BUILD` y `ojs_version = 3.5.0-6`.
+- Repositorio de aplicación `encit/revista`, rama `main` y commit hexadecimal.
+- Repositorio de imagen `git.infra.encit.unam.mx/encit/revista`.
+- Tag asociado exactamente al commit, digest con formato SHA-256 y referencia
+  `repositorio@digest` consistente con ambos.
+- Existencia de la imagen en Registry mediante inspección del manifiesto por digest,
+  autenticando con la credencial Jenkins `gitea-registry`; no descargar la imagen.
+
+Después, el Pipeline debe usar `sshagent` con `control-deploy-ssh` y
+`StrictHostKeyChecking=yes`, utilizando el `known_hosts` ya verificado. En
+`pruebas` debe comprobar como usuario `deploy` que `.env` y `compose.yaml`
+son legibles, sin imprimir ni copiar el contenido de `.env`; que existen las
+rutas persistentes y redes externas requeridas; y que Docker Compose puede resolver
+estáticamente el proyecto con la imagen del manifiesto asignada a `web`.
+La comprobación remota termina con `docker compose config --quiet` y consultas
+de configuración; no debe ejecutar `pull`, `up`, `down`, `restart`,
+migraciones ni el generador de configuración OJS.
+
+**Estado al 4-dic-2026:** el administrador confirmó que el job
+`despliegue-revista-test` todavía no existe. El diseño y las credenciales necesarias
+están identificados, pero no se ha creado ni ejecutado ese Pipeline. Esta sesión no
+dispone de acceso a la interfaz administrativa de Jenkins para crear el ítem; por
+ello, no se registra la creación como realizada. La instalación del plugin Copy
+Artifact y la prueba SSH independiente sí fueron reportadas previamente. La primera
+ejecución del nuevo job deberá validar el uso real de Copy Artifact, el acceso de
+Registry y la legibilidad de los archivos remotos antes de considerar el Pipeline
+validado. No se ha desplegado ni modificado OJS TEST o PROD.
