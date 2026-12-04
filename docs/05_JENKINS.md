@@ -933,3 +933,37 @@ que Compose puede recrear `web` usando el ID de imagen previo y que el
 rollback funciona queda pendiente de una ejecución controlada; no se debe
 afirmar que ya fue validada. No se realizaron cambios en MariaDB,
 `config.inc.php`, volúmenes persistentes ni PROD.
+
+
+## Error de indentación en la validación JSON remota de TEST (4-dic-2026)
+
+El administrador ejecutó el job `despliegue-revista-test` con
+`DEPLOY_TEST=false`. La etapa **Validar configuración remota TEST** avanzó
+hasta **[5/6] Verificación de servicios e imagen**, donde el intérprete
+Python invocado mediante `python3 -c` terminó con:
+
+```text
+File "<string>", line 2
+    import json, os, sys
+IndentationError: unexpected indent
+```
+
+El error se produce porque el código Python multilínea conserva los espacios
+de indentación del cuerpo del heredoc remoto. Python recibe espacios antes
+de la primera instrucción de nivel superior (`import`) y los rechaza.
+No es un error de Compose, de la imagen ni de la conexión SSH.
+
+La corrección propuesta es sustituir el programa Python multilínea por una
+única instrucción `python3 -c` en una línea, conservando las mismas
+aserciones sobre la imagen de `web`, la presencia de `db`, las redes
+externas `ojs_internal` y `encit_control_edge`, y la ausencia de puertos
+publicados en `web`. Esto evita que la indentación del heredoc altere el
+código Python.
+
+**Estado:** causa identificada por el log y por inspección del bloque
+compartido. La ejecución se realizó con `DEPLOY_TEST=false`; por tanto,
+la etapa mutante `Desplegar web TEST` no debía ejecutarse. No hay evidencia
+de cambios en contenedores, MariaDB, `config.inc.php`, volúmenes
+persistentes ni PROD. La sustitución de Python se ha propuesto, pero aún
+no se ha reportado una nueva ejecución que confirme que la validación
+remota completa las seis comprobaciones.
