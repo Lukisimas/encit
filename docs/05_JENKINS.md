@@ -795,3 +795,38 @@ correcta; etapa mutante iniciada pero detenida durante sus comprobaciones
 previas. No hay evidencia de que se haya ejecutado `pull` o `up`, ni de
 que OJS web se haya desplegado. El diagnóstico exacto y la corrección del
 script quedan pendientes de revisar el bloque Jenkins actualmente configurado.
+
+
+## Diagnóstico exacto del error de grep en el Pipeline de despliegue TEST (4-dic-2026)
+
+El administrador compartió el bloque completo de `stage('Desplegar web TEST')`.
+La causa del error anterior `grep: Invalid collation character` quedó
+identificada en la primera validación local de `IMAGE_REF`: la expresión
+regular abría una comilla simple, pero no la cerraba después de `{64}`.
+El shell absorbía líneas posteriores como parte del patrón y grep recibía
+una expresión distinta de la pretendida. No era evidencia de un digest
+incorrecto ni de un problema intrínseco de locale.
+
+La línea correcta es:
+
+```bash
+printf '%s\\n' "$IMAGE_REF" |
+    LC_ALL=C grep -Eq '^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}$'
+```
+
+La corrección cierra la comilla simple, añade el ancla final `$` y fija
+`LC_ALL=C` para hacer determinista la interpretación de rangos. La
+expresión de puntos `[.]` evita escapes de barra invertida en la cadena
+Groovy. El bloque remoto usa además una validación Bash independiente con
+`[[ ... =~ ... ]]`.
+
+El código compartido también confirma que el `printf 'Imagen anterior:
+%s\\n'` está correctamente formado; la salida truncada observada en el
+log fue consistente con la comilla abierta en la instrucción anterior.
+
+**Estado:** diagnóstico del script confirmado por inspección del bloque
+completo. La línea corregida se propone para Jenkins, pero todavía no se ha
+reportado una nueva compilación ni ejecución posterior a esta corrección.
+El último intento terminó antes de `docker compose pull web` y
+`docker compose up`; no se considera desplegada la imagen del build #7.
+No modificar MariaDB, `config.inc.php`, volúmenes persistentes ni PROD.
