@@ -864,3 +864,37 @@ en el log de cambios a MariaDB, `config.inc.php`, volúmenes persistentes o
 PROD. El mensaje del `post` de Jenkins `No se realizó despliegue` no
 describe correctamente esta ejecución, porque la etapa mutante sí se ejecutó.
 
+
+
+## Diagnóstico de verify_web: hostname no permitido en la prueba local (4-dic-2026)
+
+La inspección de sólo lectura del contenedor `encit-revista-test-web-1`
+confirmó estado `running` e imagen configurada e imagen efectiva con el
+digest esperado del build #7:
+`sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+El contenedor no declara `HEALTHCHECK` (`health=none`); por tanto, la
+ausencia de estado de health no debe interpretarse como fallo.
+
+La primera prueba HTTP del Pipeline consultaba `http://127.0.0.1/` y
+recibía `HTTP/1.1 400 Bad Request`. Los logs de Apache/PHP identificaron
+la causa: OJS rechaza el host `127.0.0.1` porque no está incluido en
+`allowed_hosts` (`Server host "127.0.0.1" not allowed!`). En los mismos
+logs hay solicitudes anteriores desde el proxy `172.18.0.3` que reciben
+`302` y `200`, incluyendo la interfaz administrativa.
+
+Se repitió la prueba dentro del contenedor enviando
+`Host: xitle.test.encit.unam.mx` y consultando la URL local
+`http://127.0.0.1/`. Resultado observado: `HTTP/1.1 302 Found`,
+respuesta válida de redirección de OJS. Esto confirma que el endpoint
+responde cuando la comprobación usa un hostname permitido.
+
+**Diagnóstico:** la falla de `verify_web` corresponde a la prueba HTTP
+local que no envía el hostname permitido, no a una caída demostrada de
+Apache/OJS. La corrección propuesta es que la prueba incluya
+`Host: xitle.test.encit.unam.mx` y que la ausencia de `HEALTHCHECK`
+se trate como no configurada, no como error.
+
+**Estado:** diagnóstico y prueba manual confirmados en TEST. Aún no se ha
+reportado modificación del Pipeline ni una nueva ejecución de Jenkins con
+la corrección. El despliegue previo continúa clasificado como no validado
+por Jenkins; no se reinició ni recreó el contenedor durante este diagnóstico.
