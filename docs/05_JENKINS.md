@@ -279,3 +279,48 @@ mostrada por Jenkins tras revisar su alcance; no deshabilitar el sandbox.
 manifiesto, la consulta de Registry y la conexión SSH desde el nuevo job siguen
 pendientes de una ejecución posterior. El job no está validado integralmente y
 no se ha realizado despliegue.
+
+
+## Segunda ejecución de `despliegue-revista-test` (4-dic-2026)
+
+En una nueva ejecución con `SOURCE_BUILD=7`, la etapa **Obtener manifiesto**
+completó `copyArtifacts` y el paso `readJSON`. El Pipeline validó el manifiesto:
+build 7, OJS `3.5.0-6`, commit de aplicación
+`21ae67c0dbfaf318b012d88f3df514cc1769188c` e imagen por digest
+`sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+
+La etapa **Verificar imagen en Registry** autenticó correctamente y confirmó
+que la imagen existe en Registry por digest. La etapa **Validar configuración
+remota TEST** inició SSH con la credencial `control-deploy-ssh` y ejecutó
+el script remoto, pero éste terminó con código 1. El Pipeline finalizó en
+`FAILURE`; las acciones de despliegue no se ejecutaron.
+
+El diagnóstico posterior, ejecutado en `pruebas` como usuario `deploy`,
+confirmó que éste no puede leer ninguno de los archivos requeridos:
+
+- `/srv/encit/apps/revista/dev/deploy/testing/.env`: `root:root`,
+  modo `0600`.
+- `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml`: `root:root`,
+  modo `0640`.
+
+La salida de `namei -l` mostró permisos de recorrido en los directorios
+intermedios; por tanto, el bloqueo observado corresponde a los permisos de
+lectura de los archivos, no a la ruta. Como control adicional, `deploy`
+pudo consultar el Docker Engine del host (`29.7.2`, `pruebas`) y
+Docker Compose (`v5.5.0`).
+
+**Estado:** quedaron validados Copy Artifact, lectura y validación del
+manifiesto, autenticación y localización de la imagen en Registry, y el inicio
+de la conexión SSH desde el job. La validación remota de Compose sigue
+bloqueada por permisos de lectura. No se ha cambiado ningún permiso, no se
+ha leído ni mostrado el contenido del archivo `.env`, y no se ejecutaron
+`pull`, `up` ni operaciones sobre servicios OJS/MariaDB.
+
+### Resolución pendiente
+
+Evaluar y autorizar explícitamente un mecanismo de lectura para `deploy`
+sobre ambos archivos. Una ACL de sólo lectura por usuario puede habilitar la
+validación, pero expone a `deploy` los secretos contenidos en `.env`.
+Además, la pertenencia al grupo `docker` ya concede a esa cuenta privilegios
+equivalentes a root; debe mantenerse la consideración de cuenta privilegiada.
+Después de resolver los permisos, repetir primero la validación de sólo lectura.
