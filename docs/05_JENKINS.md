@@ -367,3 +367,46 @@ su contenido y sin cambiar los permisos del directorio MariaDB. Cualquier
 cambio de ACL adicional requiere autorización explícita. No se ejecutaron
 `pull`, `up`, reinicios, migraciones ni operaciones sobre los servicios
 OJS/MariaDB; no hubo despliegue.
+
+## Resolución de permisos y validación integral de sólo lectura de TEST (4-dic-2026)
+
+Tras el diagnóstico de la tercera ejecución, el administrador autorizó y aplicó
+ACL de recorrido (`u:deploy:--x`) en los directorios padre
+`/srv/encit/data/revista` y `/srv/encit/data/revista/test`.
+La comprobación ejecutada como `deploy` confirmó que ambos directorios
+permiten recorrido y que `/srv/encit/data/revista/test/mariadb` es accesible.
+No se modificaron el propietario ni los permisos del directorio MariaDB.
+
+La comprobación posterior identificó otro bloqueo: `deploy` no podía recorrer
+`/srv/encit/data/revista/test/config`. El administrador aplicó una ACL
+de recorrido para `deploy` sobre ese directorio. La siguiente ejecución
+del Pipeline pasó las comprobaciones remotas de directorios persistentes y
+configuración, incluida la verificación de existencia de
+`config.inc.php`; no se necesitó conceder al Pipeline lectura del archivo
+de configuración.
+
+La ejecución de `despliegue-revista-test` con `SOURCE_BUILD=7` terminó
+en **SUCCESS**. Se completaron las seis etapas:
+
+1. Recuperación de `release-manifest.json` del build #7 y validación de
+   esquema, versión OJS `3.5.0-6`, commit de aplicación
+   `21ae67c0dbfaf318b012d88f3df514cc1769188c` y referencia de imagen.
+2. Autenticación en Registry y localización de la imagen por digest
+   `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+3. Conexión SSH estricta como `deploy` al host TEST.
+4. Comprobación de directorios persistentes y configuración.
+5. Verificación de redes Docker y validación estática de Compose.
+6. Verificación de servicios, imagen, redes y puertos; el Pipeline informó
+   `Compose válido` y `VALIDACIÓN CORRECTA`.
+
+Esta ejecución valida el flujo de comprobación Jenkins → Registry → SSH →
+host TEST y la resolución estática del proyecto Compose con la imagen del
+manifiesto. **No constituye un despliegue**: no se ejecutaron `docker pull`,
+`docker compose pull`, `up`, `down`, reinicios, recreaciones, migraciones
+ni cambios en servicios OJS/MariaDB o volúmenes persistentes.
+
+El log mostró la advertencia de Docker de que las credenciales de Registry
+quedan almacenadas sin cifrar en `/var/jenkins_home/.docker/config.json`.
+La autenticación y la inspección por digest funcionaron; la advertencia queda
+registrada como mejora de seguridad pendiente (configurar un credential helper
+o un mecanismo equivalente).
