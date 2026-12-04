@@ -459,3 +459,14 @@ Docker Compose reportó:
 ```
 
 **Resultado:** Docker confirmó el inicio de ambos contenedores. Esta salida acredita que fueron iniciados, pero no constituye una comprobación independiente de procesamiento de trabajos, ejecución del scheduler ni estado `healthy`. No se recrearon ni reiniciaron `web` o `db`, no se reconstruyó ni publicó una imagen y no se modificó la configuración de PROD.
+
+
+## Comprobación pública posterior a la instalación de OJS PROD (4-dic-2026)
+
+Se consultó desde el exterior la URL pública `https://xitle.encit.unam.mx/`. La página respondió con la interfaz de OJS y mostró el encabezado **Revistas** junto con el mensaje **«No hay revistas disponibles»**.
+
+**Conclusión acotada:** el dominio HTTPS está atendiendo solicitudes y entrega la página pública de OJS. La respuesta confirma disponibilidad HTTP de la aplicación en el momento de la consulta; no equivale a una comprobación de estado de todos los contenedores, procesamiento de colas, scheduler, correo ni operación editorial. El mensaje mostrado indica que no hay revistas disponibles en la página pública en ese momento; debe revisarse la configuración/visibilidad editorial antes de considerar completa la publicación de contenido.
+
+Este resultado se complementa con los hitos reportados el 3-dic-2026 en este documento: instalación OJS PROD completada, inicio de sesión administrativo validado y arranque de los servicios `worker` y `scheduler`. El arranque de estos dos servicios no acredita por sí solo ejecución correcta de tareas.
+
+**Pendiente de verificación operativa:** obtener una inspección contemporánea de `docker compose ps` y estado/health de `web`, `db`, `worker` y `scheduler`; revisar logs recientes sin exponer secretos; comprobar ejecución efectiva del scheduler/colas; verificar correo SMTP y respaldos/restauración. No se realizaron cambios en producción durante esta consulta pública.
