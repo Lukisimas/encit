@@ -324,3 +324,46 @@ validación, pero expone a `deploy` los secretos contenidos en `.env`.
 Además, la pertenencia al grupo `docker` ya concede a esa cuenta privilegios
 equivalentes a root; debe mantenerse la consideración de cuenta privilegiada.
 Después de resolver los permisos, repetir primero la validación de sólo lectura.
+
+
+## Tercera ejecución de `despliegue-revista-test` y diagnóstico de ruta MariaDB (4-dic-2026)
+
+Después de autorizar y aplicar ACL de lectura para `deploy` sobre los archivos
+`.env` y `compose.yaml` del directorio `deploy/testing`, se verificó
+mediante `getfacl` y `sudo -u deploy test -r` que ambos archivos son legibles.
+No se imprimió ni se incorporó el contenido de `.env` a los registros.
+
+En la siguiente ejecución con `SOURCE_BUILD=7` volvieron a completarse:
+la recuperación del artefacto del build #7, el análisis y validación del
+manifiesto (OJS `3.5.0-6`, commit de aplicación
+`21ae67c0dbfaf318b012d88f3df514cc1769188c`), la autenticación en Registry
+y la localización de la imagen por digest
+`sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+La conexión SSH como `deploy` también se estableció correctamente.
+
+La primera instrumentación remota no llegó a ejecutarse porque el bloque
+`trap` se había colocado en el shell local de Jenkins y éste respondió
+`trap: ERR: bad trap`. Se corrigió la ubicación del bloque de diagnóstico
+dentro del heredoc enviado por SSH. La siguiente ejecución confirmó que las
+comprobaciones iniciales de archivos pasaron y falló en la primera comprobación
+de directorios persistentes, correspondiente a
+`/srv/encit/data/revista/test/mariadb` (línea 13 del script remoto).
+
+La inspección administrativa de la ruta con `sudo namei -l`, `sudo stat`
+y la prueba `sudo -u deploy test -d` confirmó que el directorio MariaDB
+**existe**, pero no es accesible mediante recorrido por `deploy`. Los
+directorios padre `/srv/encit/data/revista` y
+`/srv/encit/data/revista/test` son `root:root`, modo `0750`; el
+directorio final `mariadb` es `999:systemd-journal`, modo `0750`.
+La cuenta `deploy` no pertenece al grupo `root`, por lo que no tiene
+permiso de recorrido en esos directorios padre. No se modificaron propietarios,
+modos ni ACL de las rutas persistentes.
+
+**Estado:** la validación remota sigue fallando por falta de permiso de
+recorrido de `deploy` en la ruta persistente MariaDB. No se debe concluir
+que el directorio falta. La resolución debe evaluar el permiso mínimo de
+recorrido sobre los directorios padre, sin conceder listado ni lectura de
+su contenido y sin cambiar los permisos del directorio MariaDB. Cualquier
+cambio de ACL adicional requiere autorización explícita. No se ejecutaron
+`pull`, `up`, reinicios, migraciones ni operaciones sobre los servicios
+OJS/MariaDB; no hubo despliegue.
