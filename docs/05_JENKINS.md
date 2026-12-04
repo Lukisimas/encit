@@ -1029,3 +1029,25 @@ actualizado a un digest distinto. La advertencia de Docker sobre
 credenciales almacenadas sin cifrar en
 `/var/jenkins_home/.docker/config.json` permanece como mejora de
 seguridad pendiente (configurar un credential helper).
+
+## Corrección y comprobación de los mensajes `post` de `despliegue-revista-test` (4-dic-2026)
+
+El administrador compartió las salidas de dos ejecuciones del job
+`despliegue-revista-test` después de ajustar el bloque Declarative Pipeline
+`post`:
+
+- Con `DEPLOY_TEST=false`: `VALIDACIÓN TEST CORRECTA. No se realizó despliegue.`
+- Con `DEPLOY_TEST=true`: `DESPLIEGUE TEST CORRECTO. Verificación funcional completada.`
+
+Las dos salidas confirman que los mensajes distinguen el modo de validación
+del modo de despliegue y corrigen el mensaje anterior, que afirmaba
+incorrectamente que no hubo despliegue incluso cuando `DEPLOY_TEST=true`.
+
+**Alcance de la evidencia:** se documentan las salidas compartidas por el
+administrador. Esta sesión no dispone de acceso de escritura a la instancia
+Gitea `git.infra.encit.unam.mx`; por ello, no se afirma que el archivo
+`Jenkinsfile` de `encit/encit-infrastructure` haya sido guardado o
+modificado desde aquí. La persistencia del bloque en la configuración de
+Jenkins debe comprobarse en el repositorio/ítem correspondiente. No se
+ejecutó nuevamente el job como parte de esta actualización documental ni
+se realizaron operaciones de despliegue adicionales.
