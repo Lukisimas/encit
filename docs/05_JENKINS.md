@@ -410,3 +410,179 @@ quedan almacenadas sin cifrar en `/var/jenkins_home/.docker/config.json`.
 La autenticación y la inspección por digest funcionaron; la advertencia queda
 registrada como mejora de seguridad pendiente (configurar un credential helper
 o un mecanismo equivalente).
+
+
+## Etapa de despliegue controlado de OJS en TEST (4-dic-2026)
+
+El administrador autorizó el despliegue de OJS `3.5.0-6`, build #7,
+exclusivamente en TEST (`pruebas`, `10.129.100.2`). La autorización no incluye
+PROD ni cambios en MariaDB, `config.inc.php` o volúmenes persistentes.
+
+La imagen aprobada se fija por digest, no por tag:
+
+- Referencia: `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- Build de origen: `revista-xitle #7`.
+- Commit de la aplicación: `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+
+### Diseño de la etapa Jenkins
+
+El Pipeline de `despliegue-revista-test` debe conservar las seis etapas de
+validación ya comprobadas y agregar una etapa final, condicionada por un
+parámetro booleano `DEPLOY_TEST` cuyo valor predeterminado sea `false`.
+La etapa sólo puede habilitarse después de validar el manifiesto del build
+seleccionado y confirmar que `IMAGE_REF` contiene exactamente la referencia
+por digest aprobada. El valor de `IMAGE_REF` debe proceder del manifiesto
+validado, nunca de una entrada libre del usuario.
+
+Declaración del parámetro en un Pipeline declarativo (si el job todavía no
+lo tiene):
+
+```groovy
+parameters {
+    string(name: 'SOURCE_BUILD', defaultValue: '7',
+           description: 'Build de revista-xitle cuyo manifiesto se validará')
+    booleanParam(name: 'DEPLOY_TEST', defaultValue: false,
+                 description: 'Ejecutar la etapa de despliegue en TEST')
+}
+```
+
+La siguiente etapa presupone que la etapa de validación previa asignó
+`env.IMAGE_REF` a la referencia completa `repositorio@sha256:digest`
+extraída del `release-manifest.json` y validó su coherencia con repositorio,
+rama, commit, tag, versión y build. El bloque remoto vuelve a validar el
+formato y falla de forma cerrada si el servicio `web` no está ejecutándose
+exactamente en una instancia o si no puede conservar la imagen anterior.
+
+```groovy
+stage('Desplegar web TEST') {
+    when {
+        expression { params.DEPLOY_TEST == true }
+    }
+    steps {
+        sshagent(credentials: ['control-deploy-ssh']) {
+            sh(label: 'Actualizar únicamente OJS web en TEST', script: '''
+                set -eu
+                : "$IMAGE_REF"
+                printf '%s\n' "$IMAGE_REF" |
+                    grep -Eq '^git\.infra\.encit\.unam\.mx/encit/revista@sha256:[0-9a-f]{64}$'
+
+                ssh -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile=/var/jenkins_home/.ssh/known_hosts \
+                    deploy@10.129.100.2 "bash -s -- '$IMAGE_REF'" <<'REMOTE'
+set -Eeuo pipefail
+IMAGE_REF="$1"
+[[ "$IMAGE_REF" =` ^git\.infra\.encit\.unam\.mx/encit/revista@sha256:[0-9a-f]{64}$ ]]
+
+cd /srv/encit/apps/revista/dev/deploy/testing
+test -r .env
+test -r compose.yaml
+test -f /srv/encit/data/revista/test/config/config.inc.php
+
+compose() {
+    local image="$1"
+    shift
+    IMAGE="$image" docker compose --env-file .env -f compose.yaml "$@"
+}
+
+# Revalidar configuración sin imprimir variables ni secretos.
+compose "$IMAGE_REF" config --quiet
+
+# Exigir una instancia web activa y conservar su referencia local.
+mapfile -t OLD_CIDS < <(compose "$IMAGE_REF" ps -q web)
+test "${#OLD_CIDS[@]}" -eq 1
+PREVIOUS_IMAGE="$(docker inspect --format '{{.Config.Image}}' "${OLD_CIDS[0]}")"
+test -n "$PREVIOUS_IMAGE"
+docker image inspect "$PREVIOUS_IMAGE" >/dev/null
+printf 'Imagen anterior: %s\n' "$PREVIOUS_IMAGE"
+
+# Descargar únicamente la imagen web fijada por digest.
+compose "$IMAGE_REF" pull web
+docker image inspect "$IMAGE_REF" >/dev/null
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+    "$IMAGE_REF" | grep -Fx "$IMAGE_REF" >/dev/null
+
+verify_web() {
+    local expected="$1" cid state health code
+    mapfile -t CIDS < <(compose "$expected" ps -q web)
+    test "${#CIDS[@]}" -eq 1 || return 1
+    cid="${CIDS[0]}"
+    state="$(docker inspect --format '{{.State.Status}}' "$cid")"
+    test "$state" = running || return 1
+    health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
+    test "$health" = none || test "$health" = healthy || return 1
+    code="$(docker exec "$cid" php -r '
+        $ctx = stream_context_create(["http" => [
+            "timeout" => 10, "ignore_errors" => true,
+            "follow_location" => 0
+        ]]);
+        $h = @get_headers("http://127.0.0.1/", 0, $ctx);
+        if (!is_array($h) ||
+            !preg_match("`^HTTP/\\S+\\s+([0-9]{3})`", $h[0], $m)) {
+            exit(1);
+        }
+        echo $m[1];
+        exit(((int)$m[1] >= 200 && (int)$m[1] < 400) ? 0 : 1);
+    ')" || return 1
+    case "$code" in 2??|3??) ;; *) return 1 ;; esac
+    printf 'web activo; HTTP %s; health=%s\n' "$code" "$health"
+}
+
+# Recrear exclusivamente web; no tocar dependencias ni volúmenes.
+if ! compose "$IMAGE_REF" up -d --no-deps --pull never web ||
+   ! verify_web "$IMAGE_REF"; then
+    echo 'Fallo de despliegue/verificación; intentando restaurar web anterior.' >&2
+    if compose "$PREVIOUS_IMAGE" up -d --no-deps --pull never web &&
+       verify_web "$PREVIOUS_IMAGE"; then
+        echo 'Rollback de web completado.' >&2
+    else
+        echo 'ERROR: rollback automático no confirmado; requiere intervención.' >&2
+    fi
+    exit 1
+fi
+
+echo 'DESPLIEGUE TEST CORRECTO: sólo web actualizado.'
+REMOTE
+            ''')
+        }
+    }
+}
+```
+
+### Comportamiento y límites
+
+1. `DEPLOY_TEST=false` mantiene el job en modo de validación; sólo al
+   seleccionar expresamente `true` se ejecuta la etapa mutante.
+2. SSH conserva la comprobación estricta de host y usa exclusivamente
+   `control-deploy-ssh` hacia `deploy@10.129.100.2`.
+3. Compose recibe `IMAGE_REF` como variable de entorno, con precedencia
+   sobre `IMAGE` del archivo `.env`. El archivo real no se imprime ni se
+   copia a artefactos.
+4. Antes de actualizar se exige exactamente un contenedor `web` y que su
+   imagen anterior siga disponible localmente. Si no se cumple, no se
+   continúa.
+5. `compose pull web` descarga sólo la imagen fijada por digest. Después,
+   `compose up -d --no-deps --pull never web` actualiza únicamente `web`.
+   No se ejecutan `down`, `restart`, `--remove-orphans`, migraciones ni
+   comandos sobre MariaDB.
+6. La comprobación exige contenedor en estado `running`, healthcheck
+   `healthy` cuando la imagen lo defina y respuesta HTTP local 2xx/3xx
+   desde Apache/PHP. Si falla la actualización o la comprobación, intenta
+   restaurar la referencia anterior de `web` sin descargar otra imagen.
+   El rollback se informa como completado sólo si vuelve a pasar la misma
+   comprobación.
+7. La imagen anterior no se elimina. No se limpian imágenes, redes, volúmenes,
+   respaldos ni archivos.
+
+### Estado de implementación
+
+La etapa queda preparada en esta documentación, pero **no está instalada en
+Jenkins ni se ha ejecutado**. La interfaz y la configuración del job no están
+disponibles para esta sesión. El despliegue autorizado tampoco se considera
+realizado hasta que Jenkins ejecute la etapa y se comprueben sus registros.
+
+Antes de habilitarla en Jenkins se debe revisar que `IMAGE_REF` se asigne
+desde el manifiesto validado y que el job use `DEPLOY_TEST` con valor
+predeterminado `false`. La primera ejecución debe usar `SOURCE_BUILD=7` y
+`DEPLOY_TEST=true`. El resultado y cualquier incidencia deberán añadirse a
+esta PR después de revisar el log y el estado real del host.
