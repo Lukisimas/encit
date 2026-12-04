@@ -249,3 +249,33 @@ Artifact y la prueba SSH independiente sí fueron reportadas previamente. La pri
 ejecución del nuevo job deberá validar el uso real de Copy Artifact, el acceso de
 Registry y la legibilidad de los archivos remotos antes de considerar el Pipeline
 validado. No se ha desplegado ni modificado OJS TEST o PROD.
+
+
+## Primera ejecución de `despliegue-revista-test` (4-dic-2026)
+
+El administrador creó el job independiente y ejecutó el Pipeline con
+`SOURCE_BUILD=7`. La etapa **Obtener manifiesto** completó la copia de un
+artefacto desde `revista-xitle`, build #7. La ejecución se detuvo al instanciar
+`groovy.json.JsonSlurperClassic`: Jenkins Script Security rechazó la firma
+por no estar aprobada (`RejectedAccessException`). Las etapas de verificación
+de Registry y validación SSH remota fueron omitidas por el fallo anterior.
+
+El resultado global fue `FAILURE`. No se alcanzaron las etapas que consultan
+Registry o el host TEST; no se ejecutó `docker pull`, Compose ni operación de
+despliegue, y no se modificaron servicios.
+
+### Corrección propuesta
+
+No desactivar el sandbox ni aprobar indiscriminadamente firmas. Sustituir
+`new JsonSlurperClassic()` por el paso Pipeline `readJSON file: ...` del plugin
+**Pipeline Utility Steps**, si está instalado; si no, instalar ese plugin y
+volver a ejecutar. El paso lee el artefacto JSON sin instanciar directamente
+una clase Groovy desde el script. Mantener todas las comprobaciones de esquema,
+repositorio, rama, commit, versión, tag, digest y referencia de imagen. Si se
+opta por la aprobación de Script Security, aprobar únicamente la firma concreta
+mostrada por Jenkins tras revisar su alcance; no deshabilitar el sandbox.
+
+**Estado:** Copy Artifact queda comprobado para el build #7. El análisis del
+manifiesto, la consulta de Registry y la conexión SSH desde el nuevo job siguen
+pendientes de una ejecución posterior. El job no está validado integralmente y
+no se ha realizado despliegue.
