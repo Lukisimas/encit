@@ -67,18 +67,18 @@ la configuración de Compose para los entornos declarados mediante sus archivos
 `.env.example`. Un resultado verde confirma validaciones estáticas; no acredita conectividad
 SSH, membresía real de `deploy`, acceso a Docker en los hosts ni disponibilidad de servicios.
 
-## Estado de aprovisionamiento SSH para TEST (3-dic-2026)
+## Estado de aprovisionamiento y validación SSH para TEST (3-dic-2026)
 
 El aprovisionamiento local de la cuenta técnica en el host `pruebas`
-(`10.129.100.2`) ya fue realizado y verificado mediante comandos ejecutados
+(`10.129.100.2`) fue realizado y verificado mediante comandos ejecutados
 por el administrador:
 
 - Cuenta `deploy`: UID 988, grupo primario `deploy` (GID 988) y grupo
   suplementario `docker` (GID 989).
-- Contraseña de `deploy`: bloqueada.
+- Contraseña de `deploy`: bloqueada; no recibió sudo general.
 - `/home/deploy` y `/home/deploy/.ssh`: propietario `deploy:deploy`,
   permisos `0700`.
-- Clave pública Ed25519 dedicada a TEST instalada como
+- Clave pública Ed25519 dedicada a TEST instalada en
   `/home/deploy/.ssh/authorized_keys`, propietario `deploy:deploy`,
   permisos `0600`. Huella de la clave cliente:
   `SHA256:1xKT7Kv3z0PNWcI6XPaZeioeb1FaQKg1veMa2hnYVow`.
@@ -87,34 +87,38 @@ por el administrador:
 
 La pertenencia de `deploy` al grupo `docker` implica privilegios equivalentes
 a root y debe tratarse como acceso privilegiado. La cuenta no recibió sudo general.
-La huella de host debe compararse con la que presente el servidor al preparar el
-conocido de Jenkins; no se debe desactivar `StrictHostKeyChecking`.
+La clave de host Ed25519 de `10.129.100.2` se obtuvo con `ssh-keyscan` y su
+huella se comparó con la verificada directamente en el host; ambas coincidieron.
+La entrada se instaló en el `known_hosts` persistente de Jenkins
+(`/var/jenkins_home/.ssh/known_hosts`, respaldado por
+`/srv/encit/data/jenkins/home/.ssh/known_hosts`), con directorio modo `0700`
+y archivo modo `0600`. Desde el contenedor, ejecutando como UID/GID 1000
+(`jenkins`), se confirmó que el archivo es legible.
 
-La credencial Jenkins `control-deploy-ssh` ya fue creada y confirmada por el
-administrador. La clave de host Ed25519 de `10.129.100.2` se obtuvo con
-`ssh-keyscan` y su huella se comparó con la huella verificada directamente en
-el host; ambas coincidieron (`SHA256:yuI+JTnSFm2M1iEYVvrZU9Hk6cNBTvFhA8GK5Amzn00`).
-La entrada se instaló en `/var/jenkins_home/.ssh/known_hosts`, persistente bajo
-`/srv/encit/data/jenkins/home/.ssh/known_hosts`, con directorio modo `0700` y
-archivo modo `0600`. La lectura se comprobó desde el contenedor mediante
-`docker exec --user jenkins`: `id` confirmó UID/GID 1000 y el test de lectura
-reportó `KNOWN_HOSTS_LEGIBLE`. La conexión SSH desde Jenkins todavía no se ha
-probado; tampoco se han confirmado `docker info` ni `docker compose version`
-como `deploy`. El canal Jenkins → SSH → Docker del host TEST aún no está validado.
+La credencial Jenkins `control-deploy-ssh` fue creada como credencial SSH
+y asignada al usuario `deploy`. La validación se ejecutó en el job temporal
+`prueba-ssh-deploy-test`, mediante el plugin SSH Agent y con comprobación estricta
+de la clave de host (`StrictHostKeyChecking=yes`). La huella presentada por
+`ssh-add -L`, calculada con `ssh-keygen -lf -`, coincidió con la clave pública
+instalada en `authorized_keys`:
+`SHA256:1xKT7Kv3z0PNWcI6XPaZeioeb1FaQKg1veMa2hnYVow`.
+
+La ejecución del Pipeline terminó en `SUCCESS` y confirmó:
+
+- Autenticación SSH no interactiva a `deploy@10.129.100.2`.
+- Identidad remota: UID 988 (`deploy`), GID primario 988 y grupo suplementario
+  989 (`docker`).
+- Acceso al Docker Engine del host `pruebas`: versión `29.7.2`, host
+  `pruebas`.
+- Docker Compose remoto: versión `v5.5.0`.
+
+La consulta `docker info` respondió desde el motor del host; el Docker-in-Docker
+permanece separado y se utiliza para build/test/publicación. Queda validada la ruta
+Jenkins → SSH → cuenta `deploy` → Docker Engine del host TEST. La prueba sólo
+ejecutó consultas de lectura; no ejecutó operaciones Compose ni modificó contenedores,
+volúmenes, imágenes o servicios OJS/MariaDB.
 
 El estado de `deploy` y de `production-deploy-ssh` en producción no se verificó.
-DinD continúa siendo el daemon aislado de build; el despliegue previsto utiliza el
-Docker Engine del host TEST a través de SSH, no el daemon DinD.
-
-### Pasos pendientes para completar la validación
-
-1. Probar desde el contexto del job una conexión SSH no interactiva y de sólo lectura
-   utilizando `control-deploy-ssh` y la clave de host fijada en `known_hosts`.
-2. Confirmar `id`, `docker info` y `docker compose version` como `deploy`,
-   sin sudo y sin ejecutar operaciones Compose que cambien servicios.
-3. Registrar los resultados antes de habilitar cualquier etapa de despliegue.
-
-**Límite operativo:** se documenta el aprovisionamiento local TEST y las huellas
-reportadas; no se afirma que la credencial Jenkins o la conectividad SSH estén listas.
-No se ha desplegado, reiniciado ni recreado OJS o MariaDB. PROD permanece fuera del
-alcance y no se ha modificado.
+No se ha realizado despliegue en TEST ni PROD. La conectividad validada no constituye
+autorización para ejecutar `docker compose pull`, `docker compose up` ni otras
+operaciones de despliegue.
