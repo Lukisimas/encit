@@ -175,3 +175,25 @@ ejecutado un despliegue. Las operaciones `docker compose pull web` y
 `docker compose up -d --no-deps web` son mutables y requieren autorización expresa
 e independiente. No se autoriza por esta documentación iniciar, reiniciar o recrear
 servicios, ni realizar cambios en producción.
+
+## Inclusión de la versión OJS en el manifiesto de publicación (3-dic-2026)
+
+En el Jenkinsfile del job constructor `revista-xitle` se incorporó el campo
+`ojs_version` al objeto raíz de `release-manifest.json`, interpolando
+`env.OJS_VERSION`. La definición del pipeline establece
+`OJS_VERSION = '3.5.0-6'`; además, la etapa de validación comprueba que el
+Dockerfile declare exactamente `ARG OJS_VERSION=3.5.0-6` y la construcción
+de la imagen recibe esa variable mediante `--build-arg OJS_VERSION="$OJS_VERSION"`.
+
+La modificación local revisada añade únicamente el campo de versión al manifiesto.
+`git diff --check` no reportó errores y la búsqueda de `OJS_VERSION` confirmó
+su definición, validación en el Dockerfile, uso como argumento de construcción e
+interpolación en el manifiesto.
+
+El manifiesto archivado del build #6 fue inspeccionado y no contiene `ojs_version`.
+No debe modificarse retrospectivamente: después de publicar el cambio del Jenkinsfile
+en Gitea y ejecutar nuevamente el job constructor, se deberá inspeccionar el nuevo
+`release-manifest.json` para confirmar que incluye `"ojs_version": "3.5.0-6"`.
+Hasta entonces, el nuevo campo está incorporado en el código local, pero no está
+validado en un artefacto de build posterior. El commit y push del cambio a Gitea
+siguen pendientes; tampoco se ha ejecutado el nuevo build ni el job de despliegue.
