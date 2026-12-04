@@ -90,10 +90,17 @@ a root y debe tratarse como acceso privilegiado. La cuenta no recibió sudo gene
 La huella de host debe compararse con la que presente el servidor al preparar el
 conocido de Jenkins; no se debe desactivar `StrictHostKeyChecking`.
 
-La credencial Jenkins `control-deploy-ssh` sigue sin estar creada, según la última
-confirmación disponible. Tampoco se ha probado todavía una conexión desde Jenkins
-ni la ejecución de `docker info` / `docker compose version` como `deploy`.
-El canal Jenkins → SSH → Docker del host TEST, por tanto, aún no está validado.
+La credencial Jenkins `control-deploy-ssh` ya fue creada y confirmada por el
+administrador. La clave de host Ed25519 de `10.129.100.2` se obtuvo con
+`ssh-keyscan` y su huella se comparó con la huella verificada directamente en
+el host; ambas coincidieron (`SHA256:yuI+JTnSFm2M1iEYVvrZU9Hk6cNBTvFhA8GK5Amzn00`).
+La entrada se instaló en `/var/jenkins_home/.ssh/known_hosts`, persistente bajo
+`/srv/encit/data/jenkins/home/.ssh/known_hosts`, con directorio modo `0700` y
+archivo modo `0600`. La lectura se comprobó desde el contenedor mediante
+`docker exec --user jenkins`: `id` confirmó UID/GID 1000 y el test de lectura
+reportó `KNOWN_HOSTS_LEGIBLE`. La conexión SSH desde Jenkins todavía no se ha
+probado; tampoco se han confirmado `docker info` ni `docker compose version`
+como `deploy`. El canal Jenkins → SSH → Docker del host TEST aún no está validado.
 
 El estado de `deploy` y de `production-deploy-ssh` en producción no se verificó.
 DinD continúa siendo el daemon aislado de build; el despliegue previsto utiliza el
@@ -101,16 +108,11 @@ Docker Engine del host TEST a través de SSH, no el daemon DinD.
 
 ### Pasos pendientes para completar la validación
 
-1. Confirmar la huella de host Ed25519 de `10.129.100.2` por un canal confiable
-   y fijarla en la configuración de confianza SSH utilizada por Jenkins.
-2. Crear en Jenkins una credencial de tipo **SSH Username with private key**,
-   ID `control-deploy-ssh`, usuario `deploy`, con la clave privada correspondiente
-   y su frase de paso. La clave privada debe permanecer únicamente en Jenkins
-   Credentials y no debe aparecer en repositorios, workspaces ni logs.
-3. Probar desde el contexto del job una conexión SSH no interactiva y de sólo lectura.
-4. Confirmar `id`, `docker info` y `docker compose version` como `deploy`,
+1. Probar desde el contexto del job una conexión SSH no interactiva y de sólo lectura
+   utilizando `control-deploy-ssh` y la clave de host fijada en `known_hosts`.
+2. Confirmar `id`, `docker info` y `docker compose version` como `deploy`,
    sin sudo y sin ejecutar operaciones Compose que cambien servicios.
-5. Registrar los resultados antes de habilitar cualquier etapa de despliegue.
+3. Registrar los resultados antes de habilitar cualquier etapa de despliegue.
 
 **Límite operativo:** se documenta el aprovisionamiento local TEST y las huellas
 reportadas; no se afirma que la credencial Jenkins o la conectividad SSH estén listas.
