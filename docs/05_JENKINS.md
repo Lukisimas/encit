@@ -464,7 +464,129 @@ stage('Desplegar web TEST') {
                 set -eu
                 : "$IMAGE_REF"
                 printf '%s\n' "$IMAGE_REF" |
-                    grep -Eq '^git\.infra\.encit\.unam\.mx/encit/revista@sha256:[0-9a-f]{64}$'
+                    grep -Eq '^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}
+
+                ssh -o BatchMode=yes \
+                    -o StrictHostKeyChecking=yes \
+                    -o UserKnownHostsFile=/var/jenkins_home/.ssh/known_hosts \
+                    deploy@10.129.100.2 "bash -s -- '$IMAGE_REF'" <<'REMOTE'
+set -Eeuo pipefail
+IMAGE_REF="$1"
+[[ "$IMAGE_REF" =~ ^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}$ ]]
+
+cd /srv/encit/apps/revista/dev/deploy/testing
+test -r .env
+test -r compose.yaml
+test -f /srv/encit/data/revista/test/config/config.inc.php
+
+compose() {
+    local image="$1"
+    shift
+    IMAGE="$image" docker compose --env-file .env -f compose.yaml "$@"
+}
+
+# Revalidar configuración sin imprimir variables ni secretos.
+compose "$IMAGE_REF" config --quiet
+
+# Exigir una instancia web activa y conservar su referencia local.
+mapfile -t OLD_CIDS < <(compose "$IMAGE_REF" ps -q web)
+test "${#OLD_CIDS[@]}" -eq 1
+PREVIOUS_IMAGE="$(docker inspect --format '{{.Config.Image}}' "${OLD_CIDS[0]}")"
+test -n "$PREVIOUS_IMAGE"
+docker image inspect "$PREVIOUS_IMAGE" >/dev/null
+printf 'Imagen anterior: %s\n' "$PREVIOUS_IMAGE"
+
+# Descargar únicamente la imagen web fijada por digest.
+compose "$IMAGE_REF" pull web
+docker image inspect "$IMAGE_REF" >/dev/null
+docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' \
+    "$IMAGE_REF" | grep -Fx "$IMAGE_REF" >/dev/null
+
+verify_web() {
+    local expected="$1" cid state health code
+    mapfile -t CIDS < <(compose "$expected" ps -q web)
+    test "${#CIDS[@]}" -eq 1 || return 1
+    cid="${CIDS[0]}"
+    state="$(docker inspect --format '{{.State.Status}}' "$cid")"
+    test "$state" = running || return 1
+    health="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$cid")"
+    test "$health" = none || test "$health" = healthy || return 1
+    code="$(docker exec "$cid" php -r '
+        $ctx = stream_context_create(["http" => [
+            "timeout" => 10, "ignore_errors" => true,
+            "follow_location" => 0
+        ]]);
+        $h = @get_headers("http://127.0.0.1/", 0, $ctx);
+        if (!is_array($h) ||
+            !preg_match("`^HTTP/\\S+\\s+([0-9]{3})`", $h[0], $m)) {
+            exit(1);
+        }
+        echo $m[1];
+        exit(((int)$m[1] >= 200 && (int)$m[1] < 400) ? 0 : 1);
+    ')" || return 1
+    case "$code" in 2??|3??) ;; *) return 1 ;; esac
+    printf 'web activo; HTTP %s; health=%s\n' "$code" "$health"
+}
+
+# Recrear exclusivamente web; no tocar dependencias ni volúmenes.
+if ! compose "$IMAGE_REF" up -d --no-deps --pull never web ||
+   ! verify_web "$IMAGE_REF"; then
+    echo 'Fallo de despliegue/verificación; intentando restaurar web anterior.' >&2
+    if compose "$PREVIOUS_IMAGE" up -d --no-deps --pull never web &&
+       verify_web "$PREVIOUS_IMAGE"; then
+        echo 'Rollback de web completado.' >&2
+    else
+        echo 'ERROR: rollback automático no confirmado; requiere intervención.' >&2
+    fi
+    exit 1
+fi
+
+echo 'DESPLIEGUE TEST CORRECTO: sólo web actualizado.'
+REMOTE
+            ''')
+        }
+    }
+}
+```
+
+### Comportamiento y límites
+
+1. `DEPLOY_TEST=false` mantiene el job en modo de validación; sólo al
+   seleccionar expresamente `true` se ejecuta la etapa mutante.
+2. SSH conserva la comprobación estricta de host y usa exclusivamente
+   `control-deploy-ssh` hacia `deploy@10.129.100.2`.
+3. Compose recibe `IMAGE_REF` como variable de entorno, con precedencia
+   sobre `IMAGE` del archivo `.env`. El archivo real no se imprime ni se
+   copia a artefactos.
+4. Antes de actualizar se exige exactamente un contenedor `web` y que su
+   imagen anterior siga disponible localmente. Si no se cumple, no se
+   continúa.
+5. `compose pull web` descarga sólo la imagen fijada por digest. Después,
+   `compose up -d --no-deps --pull never web` actualiza únicamente `web`.
+   No se ejecutan `down`, `restart`, `--remove-orphans`, migraciones ni
+   comandos sobre MariaDB.
+6. La comprobación exige contenedor en estado `running`, healthcheck
+   `healthy` cuando la imagen lo defina y respuesta HTTP local 2xx/3xx
+   desde Apache/PHP. Si falla la actualización o la comprobación, intenta
+   restaurar la referencia anterior de `web` sin descargar otra imagen.
+   El rollback se informa como completado sólo si vuelve a pasar la misma
+   comprobación.
+7. La imagen anterior no se elimina. No se limpian imágenes, redes, volúmenes,
+   respaldos ni archivos.
+
+### Estado de implementación
+
+La etapa queda preparada en esta documentación, pero **no está instalada en
+Jenkins ni se ha ejecutado**. La interfaz y la configuración del job no están
+disponibles para esta sesión. El despliegue autorizado tampoco se considera
+realizado hasta que Jenkins ejecute la etapa y se comprueben sus registros.
+
+Antes de habilitarla en Jenkins se debe revisar que `IMAGE_REF` se asigne
+desde el manifiesto validado y que el job use `DEPLOY_TEST` con valor
+predeterminado `false`. La primera ejecución debe usar `SOURCE_BUILD=7` y
+`DEPLOY_TEST=true`. El resultado y cualquier incidencia deberán añadirse a
+esta PR después de revisar el log y el estado real del host.
+
 
                 ssh -o BatchMode=yes \
                     -o StrictHostKeyChecking=yes \
@@ -586,3 +708,37 @@ desde el manifiesto validado y que el job use `DEPLOY_TEST` con valor
 predeterminado `false`. La primera ejecución debe usar `SOURCE_BUILD=7` y
 `DEPLOY_TEST=true`. El resultado y cualquier incidencia deberán añadirse a
 esta PR después de revisar el log y el estado real del host.
+
+
+## Corrección de escapes Groovy y validación de referencia de imagen (4-dic-2026)
+
+Al probar en Jenkins la etapa documentada de despliegue, el compilador del
+Pipeline reportó `WorkflowScript: unexpected char: '\\'` en la expresión
+regular de `grep -Eq`. La cadena estaba escrita dentro de un literal Groovy
+multilínea (`sh(script: '''...''')`): la barra invertida usada para escapar
+el punto en la expresión regular también debía escaparse para Groovy. Para
+evitar esta doble interpretación, se sustituyeron los puntos escapados por
+la clase regex `[.]`, que representa un punto literal sin usar barras
+invertidas.
+
+Se aplicó el mismo criterio a la validación remota de `IMAGE_REF`. Además,
+se corrigió la condición Bash que tenía un operador y un carácter de acento
+grave mal formados: ahora utiliza el operador regex `=~` y la expresión
+`^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}$`.
+
+Las dos validaciones quedan conceptualmente así:
+
+```groovy
+grep -Eq '^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}$'
+```
+
+```bash
+[[ "$IMAGE_REF" =~ ^git[.]infra[.]encit[.]unam[.]mx/encit/revista@sha256:[0-9a-f]{64}$ ]]
+```
+
+La corrección se realizó en la documentación de la rama PR. No se modificó
+el Pipeline configurado en Jenkins ni se ejecutó el despliegue. Sigue pendiente
+copiar la versión corregida al job, validar que Jenkins compile el Pipeline
+y ejecutar primero en modo de validación; la etapa mutante sólo debe ejecutarse
+con `DEPLOY_TEST=true` y `SOURCE_BUILD=7`, conforme a la autorización
+específica ya concedida para TEST. No se realizaron cambios en PROD.
