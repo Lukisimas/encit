@@ -898,3 +898,38 @@ se trate como no configurada, no como error.
 reportado modificación del Pipeline ni una nueva ejecución de Jenkins con
 la corrección. El despliegue previo continúa clasificado como no validado
 por Jenkins; no se reinició ni recreó el contenedor durante este diagnóstico.
+
+
+## Ajustes propuestos para verificación HTTP y rollback de web TEST (4-dic-2026)
+
+Al revisar la siguiente versión compartida de `stage('Desplegar web TEST')`,
+se confirma la incorporación de dos ajustes respecto del intento anterior:
+
+- La prueba HTTP local de `verify_web` envía
+  `Host: xitle.test.encit.unam.mx` al consultar `http://127.0.0.1/`.
+  El cambio corresponde al diagnóstico confirmado: OJS devuelve
+  `302 Found` cuando recibe ese hostname permitido y rechazaba
+  `127.0.0.1` como host HTTP.
+- La imagen previa se captura mediante `docker inspect --format '{{.Image}}'`,
+  conservando el ID inmutable de la imagen realmente usada por el contenedor,
+  en lugar de conservar sólo `{{.Config.Image}}`, que es una referencia
+  nominal. El bloque propuesto usa ese ID en `docker compose up` para
+  intentar restaurar exclusivamente el servicio `web`.
+
+La etapa mantiene la descarga por digest de la imagen objetivo y la
+actualización limitada a `web` mediante
+`docker compose up -d --no-deps --pull never web`. La verificación sigue
+exigiendo exactamente un contenedor, estado `running`, health
+`healthy` cuando exista (o `none` cuando no haya HEALTHCHECK) y respuesta
+HTTP 2xx/3xx.
+
+**Estado al documentar:** los ajustes fueron revisados sobre el bloque
+compartido en esta conversación. No hay evidencia todavía de que se hayan
+guardado en la configuración del job Jenkins, compilado o ejecutado. Por
+tanto, se registran como correcciones propuestas y revisadas, no como
+cambios aplicados ni como rollback probado. Antes de una nueva ejecución
+debe confirmarse que Jenkins tiene exactamente esta versión. La prueba de
+que Compose puede recrear `web` usando el ID de imagen previo y que el
+rollback funciona queda pendiente de una ejecución controlada; no se debe
+afirmar que ya fue validada. No se realizaron cambios en MariaDB,
+`config.inc.php`, volúmenes persistentes ni PROD.
