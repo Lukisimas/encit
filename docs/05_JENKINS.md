@@ -1051,3 +1051,93 @@ modificado desde aquí. La persistencia del bloque en la configuración de
 Jenkins debe comprobarse en el repositorio/ítem correspondiente. No se
 ejecutó nuevamente el job como parte de esta actualización documental ni
 se realizaron operaciones de despliegue adicionales.
+
+
+## Versionado del Pipeline y despliegue automatizado de OJS web en TEST (4-dic-2026)
+
+El administrador incorporó el Pipeline del job `despliegue-revista-test` al
+repositorio Gitea `encit/encit-infrastructure`, rama `main`, en la ruta
+`repos/revista/ci/Jenkinsfile.deploy-test`. El push reportado avanzó
+`main` de `c441ebe` a `68bb81f`; Jenkins confirmó posteriormente el
+checkout del commit completo
+`68bb81f20c5165ed6d2123539d7a9f7e9a4f7c71`. El job dejó de depender
+del bloque Pipeline inline y quedó configurado como **Pipeline script from
+SCM**, usando el repositorio de infraestructura, la rama `main` y esa
+ruta de Jenkinsfile. La credencial de lectura utilizada fue
+`gitea-infrastructure-read`.
+
+### Validación sin despliegue
+
+La primera ejecución desde SCM se realizó con `SOURCE_BUILD=7` y
+`DEPLOY_TEST=false`, y terminó en `SUCCESS`. El log confirma:
+
+- Checkout del Jenkinsfile desde el commit `68bb81f...`.
+- Recuperación de `release-manifest.json` de `revista-xitle`, build #7,
+  y validación de OJS `3.5.0-6`, commit de aplicación
+  `21ae67c0dbfaf318b012d88f3df514cc1769188c` e imagen fijada por digest
+  `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- Autenticación y localización de la imagen en Registry.
+- Conexión SSH estricta a `deploy@10.129.100.2` y finalización de las seis
+  comprobaciones remotas: archivos, rutas persistentes/configuración, redes,
+  resolución estática de Compose y verificación de servicios, imagen y puertos.
+- La etapa **Desplegar web TEST** fue omitida por la condición
+  `DEPLOY_TEST=false`. El mensaje final fue
+  `VALIDACIÓN TEST CORRECTA. No se realizó despliegue.`
+
+Esta ejecución valida la integración SCM y el modo de comprobación sin
+despliegue; no realizó operaciones mutables sobre servicios.
+
+### Ejecución con despliegue
+
+En una segunda ejecución, con `SOURCE_BUILD=7` y
+`DEPLOY_TEST=true`, el log compartido por el administrador terminó en
+`SUCCESS` a las 13:39:33. Se repitieron correctamente la validación del
+manifiesto, la verificación de Registry y las seis comprobaciones remotas.
+La etapa **Desplegar web TEST** ejecutó en el host TEST:
+
+- Captura de la referencia anterior del contenedor `web`.
+- `docker compose pull web`, que informó `Pulled`.
+- `docker compose up -d --no-deps --pull never web`, que informó el
+  contenedor `encit-revista-test-web-1` en estado `Running`.
+- Verificación dentro del contenedor con el hostname permitido
+  `xitle.test.encit.unam.mx`: respuesta HTTP `302` y
+  `health=none`. La ausencia de healthcheck es consistente con la
+  configuración inspeccionada anteriormente y no se trató como fallo.
+
+El stage informó
+`DESPLIEGUE TEST CORRECTO: sólo web actualizado.`; el bloque `post`
+confirmó
+`DESPLIEGUE TEST CORRECTO. Verificación funcional completada.`
+
+### Alcance y limitaciones de la evidencia
+
+La referencia anterior capturada y la imagen objetivo eran exactamente la
+misma: `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+Por ello, el resultado acredita que el flujo automatizado de pull/up y la
+verificación funcional terminaron correctamente, pero no demuestra un
+cambio entre versiones distintas de la imagen ni prueba un rollback real.
+La salida `Running` tampoco permite afirmar por sí sola que Compose
+recreara el contenedor.
+
+El log sólo muestra operaciones dirigidas al servicio `web`; no hay
+evidencia de cambios en MariaDB, `config.inc.php`, volúmenes persistentes
+ni en PROD. No se ejecutó ninguna operación en producción.
+
+Persisten dos advertencias no bloqueantes observadas en el log:
+
+- Jenkins indica que no encuentra la instalación Git configurada con el
+  nombre seleccionado y utiliza la instalación predeterminada; el checkout
+  se completó correctamente.
+- Docker advierte que las credenciales de Registry quedaron almacenadas sin
+  cifrar en `/var/jenkins_home/.docker/config.json`. Se recomienda
+  configurar un credential helper y revisar el ciclo de vida de ese archivo.
+
+El mensaje de Gitea sobre no publicar assets porque el origen no es
+`GiteaSCMSource` apareció al final, después de `End of Pipeline`, y no
+alteró el resultado `SUCCESS`.
+
+**Estado:** Jenkinsfile versionado y consumido desde Gitea; modo de
+validación sin despliegue y ejecución de despliegue TEST completados con
+resultado `SUCCESS`. Se confirma la verificación HTTP del servicio web
+con la imagen del build #7, sin afirmar actualización a un digest diferente
+ni rollback probado. No se realizaron cambios en PROD.
