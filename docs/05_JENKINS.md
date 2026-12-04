@@ -742,3 +742,56 @@ copiar la versión corregida al job, validar que Jenkins compile el Pipeline
 y ejecutar primero en modo de validación; la etapa mutante sólo debe ejecutarse
 con `DEPLOY_TEST=true` y `SOURCE_BUILD=7`, conforme a la autorización
 específica ya concedida para TEST. No se realizaron cambios en PROD.
+
+
+## Ejecución de la etapa de despliegue: fallo durante la inspección previa (4-dic-2026)
+
+El administrador ejecutó nuevamente `despliegue-revista-test` con el build
+origen #7. Las etapas **Obtener manifiesto**, **Verificar imagen en Registry**
+y **Validar configuración remota TEST** terminaron correctamente. El
+manifiesto identificó OJS `3.5.0-6`, commit de aplicación
+`21ae67c0dbfaf318b012d88f3df514cc1769188c` y la imagen fijada por digest
+`sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+La validación remota confirmó nuevamente la configuración Compose y las
+rutas de TEST.
+
+La etapa **Desplegar web TEST** sí llegó a ejecutarse, por lo que queda
+confirmado que Jenkins compiló el Pipeline y superó la etapa previa de
+validación de referencia de imagen. El script remoto comenzó y alcanzó la
+captura e inspección de la imagen configurada en el contenedor web existente.
+Después, el proceso terminó con:
+
+```text
+grep: Invalid collation character
+```
+
+El job terminó en `FAILURE`. Según el orden de comandos visible en el log,
+el error ocurrió antes de las instrucciones `docker compose pull web` y
+`docker compose up -d --no-deps --pull never web`. Por tanto, **no se
+descargó la imagen nueva ni se actualizó/recreó el servicio web**. No se
+modificaron MariaDB, `config.inc.php`, volúmenes persistentes ni PROD.
+
+### Diagnóstico pendiente
+
+El mensaje de GNU grep es compatible con una expresión de intervalo o clase
+de caracteres interpretada bajo una configuración regional problemática.
+Sin embargo, el fragmento de log disponible no identifica qué invocación
+remota de `grep` lo emitió. La primera validación de referencia
+(`grep -Eq` con puntos expresados como `[.]`) aparece superada; por ello,
+no se atribuye todavía el error a esa expresión.
+
+Antes de corregir, se debe revisar el bloque completo de la etapa
+`Desplegar web TEST` que está actualmente guardado en Jenkins, en especial
+todas las invocaciones de `grep` posteriores a la impresión de la imagen
+anterior. Para regex POSIX/ERE que usen rangos, una medida portable es
+establecer `LC_ALL=C` para esa invocación y verificar la expresión en el
+mismo shell/host. No sustituir a ciegas `grep -F` ni cambiar expresiones
+que no utilicen rangos. También debe revisarse la línea que imprime
+`Imagen anterior`, pues el log muestra el formato `printf Imagen anterior: %s`
+sin que aparezca el valor asociado.
+
+**Estado:** validación de manifiesto, Registry y configuración remota TEST
+correcta; etapa mutante iniciada pero detenida durante sus comprobaciones
+previas. No hay evidencia de que se haya ejecutado `pull` o `up`, ni de
+que OJS web se haya desplegado. El diagnóstico exacto y la corrección del
+script quedan pendientes de revisar el bloque Jenkins actualmente configurado.
