@@ -830,3 +830,37 @@ reportado una nueva compilación ni ejecución posterior a esta corrección.
 El último intento terminó antes de `docker compose pull web` y
 `docker compose up`; no se considera desplegada la imagen del build #7.
 No modificar MariaDB, `config.inc.php`, volúmenes persistentes ni PROD.
+
+
+## Ejecución del despliegue TEST: verificación fallida después de pull/up (4-dic-2026)
+
+En la ejecución compartida por el administrador, las etapas de obtención del
+manifiesto, verificación del Registry y validación remota de TEST terminaron
+correctamente. El Pipeline validó el digest del build #7
+(`sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`)
+y superó la validación corregida de `IMAGE_REF`.
+
+A diferencia del intento anterior, esta vez la etapa mutante sí avanzó:
+`docker compose pull web` informó `Pulled` y
+`docker compose up -d --no-deps --pull never web` informó que
+`encit-revista-test-web-1` estaba `Running`. A continuación falló
+`verify_web`. El script intentó ejecutar el mismo procedimiento de
+restauración, pero la segunda verificación también falló y Jenkins reportó
+`ERROR: rollback automático no confirmado; requiere intervención.`
+
+La imagen registrada antes de actualizar (`PREVIOUS_IMAGE`) era exactamente
+la misma referencia por digest que `IMAGE_REF`. Por ello, el intento de
+rollback no seleccionó una versión distinta y no constituye evidencia de
+restauración a una imagen anterior diferente. El log no identifica cuál
+comprobación de `verify_web` falló: puede ser la cardinalidad del servicio,
+el estado/health o la solicitud HTTP local; no se debe atribuir la causa sin
+inspección de sólo lectura del contenedor.
+
+**Estado:** despliegue ejecutado hasta `pull` y `up`, pero no validado como
+correcto. El contenedor fue reportado `Running`; salud funcional y respuesta
+HTTP quedan pendientes de comprobación directa en TEST. No repetir el job ni
+reiniciar/recrear el contenedor antes de obtener diagnóstico. No hay evidencia
+en el log de cambios a MariaDB, `config.inc.php`, volúmenes persistentes o
+PROD. El mensaje del `post` de Jenkins `No se realizó despliegue` no
+describe correctamente esta ejecución, porque la etapa mutante sí se ejecutó.
+
