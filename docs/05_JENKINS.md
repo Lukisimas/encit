@@ -122,3 +122,56 @@ El estado de `deploy` y de `production-deploy-ssh` en producción no se verific�
 No se ha realizado despliegue en TEST ni PROD. La conectividad validada no constituye
 autorización para ejecutar `docker compose pull`, `docker compose up` ni otras
 operaciones de despliegue.
+
+## Preparación del job de despliegue de Revista Xitle en TEST (3-dic-2026)
+
+El despliegue se prepara como un job independiente, `despliegue-revista-test`,
+que consume un build ya publicado por `revista-xitle`; no reconstruye la aplicación.
+El artefacto `release-manifest.json` archivado por el job de construcción es la fuente
+para validar el repositorio, rama, commit, versión OJS y referencia de imagen por digest
+antes de permitir cualquier operación remota.
+
+En Jenkins se instaló el plugin **Copy Artifact** (versión reportada
+`805.v9d1393350780`). El job de despliegue lo utilizará para copiar
+`release-manifest.json` desde el build de origen seleccionado de `revista-xitle`.
+La instalación fue reportada por el administrador; aún no se ha validado su uso en
+el Pipeline del job de despliegue.
+
+### Archivos de despliegue TEST
+
+La documentación de la aplicación y la inspección reportada por el administrador
+confirman las siguientes rutas en el host `pruebas`:
+
+- Directorio de despliegue: `/srv/encit/apps/revista/dev/deploy/testing`.
+- Compose: `/srv/encit/apps/revista/dev/deploy/testing/compose.yaml`.
+- Archivo de variables real: `/srv/encit/apps/revista/dev/deploy/testing/.env`.
+- Plantilla versionada: `deploy/testing/.env.example` en el repositorio de la aplicación.
+
+El archivo `.env` real contiene credenciales y no debe leerse, imprimirse,
+copiarse a artefactos ni incorporarse a Git. El job debe usarlo localmente en el host
+remoto mediante Docker Compose, sin revelar sus valores en el log de Jenkins.
+
+Las rutas persistentes son independientes del checkout de la aplicación:
+
+- MariaDB: `/srv/encit/data/revista/test/mariadb`.
+- Configuración: `/srv/encit/data/revista/test/config`.
+- Archivos privados: `/srv/encit/data/revista/test/files`.
+- Archivos públicos: `/srv/encit/data/revista/test/public`.
+- Caché: `/srv/encit/data/revista/test/cache`.
+
+El Compose utiliza las redes externas `ojs_internal` y `encit_control_edge`,
+y no publica puertos directamente. La configuración de OJS ya fue instalada
+(`installed=On`); el job de actualización no debe ejecutar el generador inicial,
+modificar `config.inc.php`, recrear MariaDB ni alterar los volúmenes persistentes.
+
+### Alcance y estado
+
+El diseño del job contempla validar el manifiesto y la imagen por digest, comprobar
+estáticamente la configuración Compose y las rutas requeridas, y limitar la actualización
+del servicio a `web`. La validación estática debe evitar iniciar o modificar servicios.
+
+A la fecha de esta documentación, el job de despliegue no ha sido validado ni se ha
+ejecutado un despliegue. Las operaciones `docker compose pull web` y
+`docker compose up -d --no-deps web` son mutables y requieren autorización expresa
+e independiente. No se autoriza por esta documentación iniciar, reiniciar o recrear
+servicios, ni realizar cambios en producción.
