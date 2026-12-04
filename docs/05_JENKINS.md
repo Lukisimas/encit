@@ -967,3 +967,65 @@ de cambios en contenedores, MariaDB, `config.inc.php`, volúmenes
 persistentes ni PROD. La sustitución de Python se ha propuesto, pero aún
 no se ha reportado una nueva ejecución que confirme que la validación
 remota completa las seis comprobaciones.
+
+
+## Validación completa y primer despliegue automatizado de OJS web en TEST (4-dic-2026)
+
+El administrador ejecutó el job `despliegue-revista-test` primero con
+`DEPLOY_TEST=false`, confirmando que la ruta de validación termina
+correctamente sin entrar en la etapa mutante. Después lo ejecutó con
+`DEPLOY_TEST=true`; la ejecución compartida terminó en `SUCCESS`.
+
+En la ejecución con despliegue se verificaron los siguientes elementos:
+
+- **Manifiesto:** Copy Artifact recuperó un artefacto del job constructor
+  `revista-xitle`, build #7. El Pipeline validó OJS `3.5.0-6`,
+  commit de aplicación
+  `21ae67c0dbfaf318b012d88f3df514cc1769188c` y la imagen
+  `git.infra.encit.unam.mx/encit/revista` fijada por digest
+  `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- **Registry:** autenticación correcta con la credencial de Registry y
+  confirmación de que la imagen existe por digest.
+- **Validación remota:** SSH estricto a `deploy@10.129.100.2` con
+  `control-deploy-ssh`. Pasaron las seis comprobaciones: directorio y
+  archivos; rutas persistentes y configuración; redes Docker;
+  `docker compose config --quiet`; verificación JSON de servicios,
+  imagen, redes y ausencia de puertos publicados en `web`; y cierre
+  correcto de la validación remota.
+- **Despliegue:** el host TEST informó que la imagen objetivo fue
+  descargada (`Pulled`) y que
+  `docker compose up -d --no-deps --pull never web` dejó el contenedor
+  `encit-revista-test-web-1` en estado `Running`.
+- **Verificación funcional:** la comprobación dentro del contenedor
+  devolvió HTTP `302`; el script reportó `health=none`, coherente
+  con la ausencia de HEALTHCHECK previamente inspeccionada, que no se
+  considera un fallo. El stage terminó con
+  `DESPLIEGUE TEST CORRECTO: sólo web actualizado.`
+
+La imagen efectiva anterior ya correspondía al mismo digest que la imagen
+objetivo. Por ello, esta ejecución confirma que el flujo de descarga,
+recreación/actualización limitada a `web` y verificación HTTP terminó
+correctamente, pero **no demuestra un cambio entre dos versiones distintas
+de la imagen ni valida un rollback real**.
+
+### Incidencia en el mensaje final del Pipeline
+
+Aunque el stage de despliegue terminó correctamente, el bloque
+`Declarative: Post Actions` imprimió
+`VALIDACIÓN CORRECTA. No se realizó despliegue.`. Ese mensaje es
+incorrecto para una ejecución con `DEPLOY_TEST=true`: el log demuestra
+que se ejecutaron `pull` y `up` y que la verificación funcional pasó.
+Debe ajustarse la condición/mensaje de `post` para distinguir entre
+validación sin despliegue (`DEPLOY_TEST=false`) y despliegue TEST
+realizado (`DEPLOY_TEST=true`), sin reportar como desplegado cuando
+la etapa mutante no se haya ejecutado o haya fallado.
+
+**Estado:** primer despliegue automatizado de OJS web en TEST confirmado
+por el log de Jenkins, con resultado global `SUCCESS`. La ejecución
+reportada sólo actualizó el servicio `web`; no hay evidencia en el log
+de operaciones sobre MariaDB, `config.inc.php`, volúmenes persistentes
+ni PROD. No se afirma que se haya probado rollback ni que se haya
+actualizado a un digest distinto. La advertencia de Docker sobre
+credenciales almacenadas sin cifrar en
+`/var/jenkins_home/.docker/config.json` permanece como mejora de
+seguridad pendiente (configurar un credential helper).
