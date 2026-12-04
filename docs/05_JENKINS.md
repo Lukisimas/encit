@@ -190,10 +190,25 @@ La modificación local revisada añade únicamente el campo de versión al manif
 su definición, validación en el Dockerfile, uso como argumento de construcción e
 interpolación en el manifiesto.
 
-El manifiesto archivado del build #6 fue inspeccionado y no contiene `ojs_version`.
-No debe modificarse retrospectivamente: después de publicar el cambio del Jenkinsfile
-en Gitea y ejecutar nuevamente el job constructor, se deberá inspeccionar el nuevo
-`release-manifest.json` para confirmar que incluye `"ojs_version": "3.5.0-6"`.
-Hasta entonces, el nuevo campo está incorporado en el código local, pero no está
-validado en un artefacto de build posterior. El commit y push del cambio a Gitea
-siguen pendientes; tampoco se ha ejecutado el nuevo build ni el job de despliegue.
+El cambio se publicó en Gitea `encit/encit-infrastructure`, rama `main`,
+commit `c441ebe22c2e3677ea9359a35749c23878fe47f1`. El job constructor
+`revista-xitle` se ejecutó nuevamente y terminó en `SUCCESS` (build #7).
+El pipeline obtuvo el Jenkinsfile desde ese commit, validó el contrato OJS
+`3.5.0-6`, construyó la imagen, ejecutó los smoke tests, publicó la imagen
+y archivó `release-manifest.json`.
+
+El manifiesto del build #7 fue inspeccionado y contiene:
+- `schema_version: 1`.
+- `ojs_version: "3.5.0-6"`.
+- Aplicación: repositorio `encit/revista`, rama `main`, commit
+  `21ae67c0dbfaf318b012d88f3df514cc1769188c`.
+- Imagen: `git.infra.encit.unam.mx/encit/revista`, tag asociado al commit
+  de aplicación y digest `sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- Número de build: `7`.
+
+Queda validada la incorporación de la versión OJS en el artefacto publicado.
+El digest coincide con el del build #6, coherente con que no hubo cambios en
+el commit de la aplicación. El pipeline construyó y publicó la imagen, pero no
+ejecutó despliegue ni modificó servicios OJS/MariaDB. El job de despliegue
+TEST sigue pendiente de validación y ejecución; cualquier operación mutable
+de despliegue requiere autorización expresa e independiente.
