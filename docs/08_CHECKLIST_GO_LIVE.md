@@ -291,3 +291,21 @@ No se extrajo el paquete en directorios persistentes ni se modificaron permisos.
 - [ ] Validar instalación de OJS en TEST antes de cualquier promoción.
 
 No se modificaron imágenes persistentes ni servidores; la prueba se ejecutó en contenedores efímeros.
+
+
+### Estado de producción OJS después de la instalación (4-dic-2026)
+
+Esta actualización sustituye, para el estado actual, las notas históricas anteriores que indicaban que OJS aún no estaba desplegado. Los hitos y su evidencia detallada están registrados en `docs/21_VALIDACION_HTTPS_XITLE.md`.
+
+- [x] MariaDB PROD inicializada y reportada `healthy` el 3-dic-2026.
+- [x] Instalación OJS PROD completada y acceso administrativo validado el 3-dic-2026.
+- [x] Servicios `worker` y `scheduler` iniciados el 3-dic-2026; su ejecución funcional sigue pendiente de prueba.
+- [x] Consulta pública de `https://xitle.encit.unam.mx/` el 4-dic-2026: la página OJS respondió y mostró «No hay revistas disponibles».
+- [ ] Inspección contemporánea del estado de los cuatro servicios Compose (`web`, `db`, `worker`, `scheduler`) y revisión de logs recientes.
+- [ ] Confirmar configuración, creación y visibilidad pública de la revista; la página inicial aún informa que no hay revistas disponibles.
+- [ ] Probar procesamiento real de tareas/colas del scheduler y worker.
+- [ ] Validar envío SMTP desde OJS.
+- [ ] Confirmar política y ejecución de respaldos, copia externa y restauración de DB + archivos.
+- [ ] Completar smoke tests funcionales y revisión de seguridad operativa.
+
+La consulta pública confirma respuesta de la aplicación web, no el estado actual de todos los contenedores ni la operación editorial completa. Los estados de servicios documentados con fecha 3-dic-2026 son evidencia histórica reportada y deben actualizarse con una inspección actual del host.
