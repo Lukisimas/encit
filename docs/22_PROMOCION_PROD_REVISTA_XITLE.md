@@ -1,7 +1,7 @@
 # Preparación del pipeline de promoción de Revista Xitle a PROD
 
 **Fecha de incorporación documental:** 9 de diciembre de 2026
-**Estado:** diseño preliminar y validación estática parcial; no está habilitado para ejecución productiva. Requiere resolver los cinco prerrequisitos operativos descritos en la sección 5 y corregir las restricciones de aprobación y escritura de `.env`.
+**Estado:** diseño y validación estática parcial; no está habilitado para ejecución productiva. Requiere completar el orquestador y sus pruebas, resolver la autenticación privilegiada del Registry, restringir la aprobación y confirmar respaldos restaurables/ventana de mantenimiento.
 **Alcance:** preparación del flujo Jenkins; no se ejecutó promoción ni se modificó PROD.
 
 ## 1. Fuentes y datos confirmados
@@ -219,3 +219,87 @@ Después de una promoción debe comprobarse desde el exterior `https://xitle.enc
 Antes de incorporar este documento, el 9-dic-2026 se verificó que el PR #5 (`docs/estado-produccion-xitle-2026-12-04` → `main`) continuaba abierto y sin fusionar. Su HEAD era `ef32b746bd7b5b240dfd9791fc2fc57d94bc65eb`; la rama existía y contenía los dos archivos previos `docs/08_CHECKLIST_GO_LIVE.md` y `docs/21_VALIDACION_HTTPS_XITLE.md`. Se comprobó el SHA de ambos archivos antes de escribir.
 
 Este documento se incorpora a la rama del PR #5 mediante un commit independiente. El Jenkinsfile de promoción permanece como borrador local: no se publicó en Gitea, no se creó el Job en Jenkins y no se ejecutó ningún pipeline de PROD. El PR no se fusiona como parte de esta autorización.
+
+
+### 5.7. Diseño del orquestador Compose y de las pruebas automatizadas (9-dic-2026)
+
+Se revisó la integración entre el auxiliar que cambia OJS_IMAGE y Docker Compose. Para evitar una ventana de concurrencia entre ambas operaciones, la recomendación es consolidarlas en un único orquestador root-owned, propuesto como:
+
+    /usr/local/sbin/encit-revista-release
+
+Interfaz prevista:
+
+    encit-revista-release status
+    encit-revista-release promote <digest-esperado> <digest-nuevo>
+    encit-revista-release restore <digest-esperado> <digest-anterior>
+
+- status: devuelve sólo el digest de OJS_IMAGE y el estado resumido de web, worker y scheduler. Nunca imprime el contenido del .env, variables de entorno, configuración Compose expandida ni credenciales.
+- promote: valida los SHA-256, comprueba que el digest actual sea el esperado, cambia exclusivamente OJS_IMAGE, descarga la imagen y actualiza los tres servicios. Verifica que queden activos y asociados a la imagen objetivo. Si falla después de cambiar la configuración, intenta restaurar el digest y los servicios anteriores; informa si la recuperación también falla.
+- restore: recuperación explícita e idempotente con comparación optimista. Sólo cambia del digest esperado al anterior si el estado actual coincide. No acepta nombres de imagen, rutas ni servicios suministrados por Jenkins.
+
+El orquestador mantiene un único bloqueo exclusivo flock durante toda la operación, incluido el cambio atómico del .env, pull, up y verificación. La edición del archivo debe ser una función interna del orquestador o compartir exactamente el mismo bloqueo; no deben existir dos mecanismos independientes que permitan carreras.
+
+**Contrato fijo de Compose**
+
+- Ejecutable: ruta absoluta y verificada de Docker CLI.
+- Proyecto: encit-revista-prod.
+- Directorio de trabajo, archivo Compose y archivo de interpolación: rutas absolutas fijas bajo /srv/encit/apps/revista/prod. El .env sólo lo lee el proceso privilegiado.
+- Servicios permitidos: lista constante web, worker, scheduler.
+- Secuencia: docker compose ... pull web worker scheduler; después docker compose ... up -d --no-deps --pull never web worker scheduler.
+- No usar down, --remove-orphans, --include-deps ni seleccionar db. No modificar ni recrear deliberadamente la base de datos.
+- Construir el entorno del proceso con lista permitida y eliminar variables externas que desvíen Docker/Compose, por ejemplo DOCKER_HOST, DOCKER_CONTEXT, COMPOSE_FILE, COMPOSE_PROJECT_NAME y COMPOSE_PROFILES. Jenkins no suministra rutas ni variables Compose.
+- Validar propietario, modo y tipo del orquestador, directorios, Compose y .env; rechazar symlinks, rutas inesperadas y archivos modificables por usuarios no privilegiados.
+- Usar el socket Docker local esperado. Filtrar stdout/stderr para no revelar secretos ni configuración expandida. La salida estructurada sólo informa acción, digest, servicios y resultado.
+
+La comprobación posterior inspecciona los tres contenedores, verifica que estén en ejecución y que sus imágenes correspondan al digest solicitado. La respuesta HTTP interna de web puede añadirse si se fija una URL de health/smoke test ya disponible. No afirmar que worker o scheduler procesaron tareas correctamente sólo porque sus contenedores estén activos; esa validación funcional seguirá siendo posterior y separada.
+
+**Autenticación del Registry: bloqueo adicional**
+
+La consulta docker manifest inspect validada previamente se realizó como deploy; no demuestra que el proceso privilegiado pueda descargar capas. El orquestador no debe reutilizar sin validación el DOCKER_CONFIG modificable por deploy: un config.json con credHelpers o credsStore puede hacer que Docker invoque programas auxiliares durante una operación privilegiada.
+
+Antes de instalarlo se debe definir autenticación de Registry disponible para root, con configuración y permisos administrados, sin exponer contraseñas en argumentos, logs o variables Jenkins. Se debe comprobar que no invoque helpers no confiables y ejecutar una descarga real en un entorno aislado. manifest inspect no sustituye esa prueba. No se ha realizado docker pull en PROD.
+
+**Autorización sudo propuesta**
+
+Si se aprueba, sudo debe permitir a deploy invocar únicamente el orquestador; no shell root, Docker/Compose genérico, editores ni escritura libre del .env. Como sudoers no valida la semántica de argumentos, el programa debe rechazar cualquier acción, cantidad de argumentos, digest o sintaxis fuera del contrato. Ejecutable y módulos root-owned, no modificables por deploy; modo previsto del ejecutable 0750. Es un control de procedimiento: la pertenencia de deploy al grupo docker sigue otorgando capacidad equivalente a root sobre el daemon.
+
+**Flujo Jenkins previsto**
+
+1. Obtener del manifiesto el digest inmutable y comprobar que TEST ejecuta el mismo.
+2. Ejecutar status por SSH y capturar el digest anterior, sin recibir el .env.
+3. Ejecutar preflight y solicitar aprobación manual restringida a las cuentas/grupo autorizados.
+4. Ejecutar promote <digest-anterior> <digest-objetivo>.
+5. Si se interrumpe la conexión o Jenkins no recibe confirmación, no asumir fallo: consultar status y decidir según el digest real.
+6. Si se requiere recuperación, ejecutar restore <digest-objetivo> <digest-anterior>; después consultar status y verificar los tres servicios.
+7. Registrar digests, servicios, resultado y errores sin registrar .env ni credenciales.
+
+**Pruebas automatizadas requeridas**
+
+Primero se probará en un directorio temporal con .env sintético y ejecutable Docker falso (mock) que registre argumentos y variables. La suite no se conectará al daemon ni a PROD. Se propone Python unittest y pruebas de integración separadas con Docker/Compose en laboratorio.
+
+| Grupo | Casos |
+|---|---|
+| Argumentos | Acción desconocida, argumentos sobrantes, digest inválido, mayúsculas, longitud incorrecta, repositorio distinto o valor no SHA-256: rechazo sin cambios. |
+| Protección del archivo | .env inexistente, symlink, hardlink, directorio inesperado, propietario/modo incorrectos, padre escribible, variable ausente/duplicada o sintaxis ambigua: rechazo seguro. |
+| Edición | Sólo cambia OJS_IMAGE; bytes restantes, comentarios, orden, saltos de línea, modo y propietario permanecen idénticos. |
+| Concurrencia | Dos procesos simultáneos: uno obtiene el bloqueo y el otro espera o termina sin alterar estado; nunca se intercalan operaciones. |
+| Comandos Compose | El mock confirma rutas, proyecto, archivo de entorno y orden fijos; sólo web, worker, scheduler; nunca db, down, --remove-orphans o --include-deps. |
+| Entorno | DOCKER_HOST, DOCKER_CONTEXT y COMPOSE_FILE externos no desvían el destino; stdout/stderr no filtran secretos. |
+| Fallos | Fallo de pull, up, inspección, timeout, interrupción simulada y fallo de rollback; no afirmar recuperación sin verificarla. |
+| Verificación | Servicio ausente, contenedor detenido, digest/ID distinto o smoke test HTTP fallido producen estado no satisfactorio. |
+| Idempotencia | Promover al digest activo es no-op; restore con estado inesperado no sobrescribe; status no cambia estado. |
+| Sudo | Sólo invocación al binario previsto; argumentos hostiles rechazados; ningún comando permite shell o ejecución arbitraria. |
+
+En integración de laboratorio se usará Compose sintético con variables ficticias, Registry de pruebas y datos desechables. Se comprobará el ciclo de promoción y recuperación, incluida la descarga real de capas con la identidad privilegiada. No se usarán volúmenes ni bases de datos PROD.
+
+**Criterios de aceptación antes de instalación**
+
+1. Suite unitaria completa y repetible, con fallos y concurrencia.
+2. Integración de laboratorio con Docker Compose y Registry, incluido rollback.
+3. Revisión de código y permisos/propietarios de ejecutables, módulos, lock y configuración Registry.
+4. Descarga privilegiada sin credenciales ni helpers controlados por deploy.
+5. Ningún log o salida revela valores del .env.
+6. Aprobación Jenkins restringida identificada y configurada.
+7. Respaldos restaurables y ventana de mantenimiento confirmados.
+
+**Estado:** diseño del orquestador y matriz de pruebas; no se ha escrito ni instalado el ejecutable en PROD, no hay regla sudoers, no se modificó .env, no se ejecutó Compose ni se descargó imagen en PROD. La autorización vigente cubre preparación y validación del diseño, no instalación ni promoción. El prerrequisito 3 sigue pendiente e incluye validar autenticación privilegiada del Registry; los prerrequisitos 4 y 5 también siguen pendientes.
