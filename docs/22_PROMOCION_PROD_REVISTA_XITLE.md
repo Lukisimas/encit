@@ -86,7 +86,7 @@ Validaciones locales estáticas:
 
 ## 5. Cinco prerrequisitos pendientes antes de habilitar la promoción
 
-1. **SSH de producción:** se verificaron la cuenta remota `deploy`, la clave pública autorizada, la correspondencia con la clave privada localizada en `pruebas`, la huella ED25519 del host y su registro en el `known_hosts` persistente de Jenkins. Falta crear/verificar la credencial Jenkins `production-deploy-ssh` y completar una conexión autenticada mediante un Pipeline ejecutado dentro de `node`, manteniendo `StrictHostKeyChecking=yes`.
+1. **SSH de producción: RESUELTO.** Se completó una conexión autenticada desde Jenkins mediante `sshagent` dentro de `node`, con `BatchMode=yes` y `StrictHostKeyChecking=yes`. La cuenta remota respondió como `deploy` (UID/GID 1001; grupos `deploy` y `docker`) y el daemon Docker respondió `29.7.2`. La prueba confirma que la credencial Jenkins utilizada permite autenticarse contra `10.129.101.2`. Se mantiene el uso de verificación estricta de host.
 2. **Registry desde PROD:** no está confirmada la autenticación del usuario `deploy` al Registry en el host productivo. El preflight ejecuta `docker manifest inspect` desde PROD y se detendrá si no puede consultar el digest.
 3. **Actualización segura de `.env`:** el borrador del pipeline requiere escribir únicamente `OJS_IMAGE` en `.env`. La versión actual del script exige que el archivo pertenezca a `deploy` y sea escribible por esa cuenta. Esto debe revisarse antes de continuar: `.env` contiene contraseñas de MariaDB y SMTP, por lo que no se debe cambiar su propietario o ampliar sus permisos simplemente para satisfacer el pipeline. Si se confirma el esquema de protección root-only utilizado en PROD, habrá que diseñar una operación privilegiada muy acotada o un mecanismo alternativo revisado. No se ha autorizado modificar propietarios, permisos ni el archivo real.
 4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
@@ -139,6 +139,23 @@ node {
 
 El comando sólo consulta la identidad remota y la versión del motor Docker; no modifica PROD. Debe utilizarse el ID exacto de la credencial configurada en Jenkins. Si la prueba vuelve a fallar, se debe analizar el nuevo error para distinguir entre credencial inexistente/no accesible, clave rechazada o problema de conexión.
 
+
+### 5.3. Prueba SSH autenticada desde Jenkins (9-dic-2026)
+
+El administrador ejecutó la prueba corregida con `sshagent` dentro de `node`. El comando remoto se ejecutó correctamente y devolvió:
+
+```text
+uid=1001(deploy) gid=1001(deploy) groups=1001(deploy),989(docker)
+29.7.2
+```
+
+El Pipeline terminó con `Finished: SUCCESS`. Esto confirma que Jenkins pudo utilizar la credencial SSH configurada para autenticarse como `deploy@10.129.101.2`, que la cuenta pertenece al grupo `docker` y que el daemon remoto respondió con Docker Engine `29.7.2`. La conexión se realizó con `BatchMode=yes` y `StrictHostKeyChecking=yes`.
+
+La línea final `[Gitea] do not publish assets due to source being no GiteaSCMSource` corresponde al paso de publicación de activos del plugin y no cambia el resultado de la prueba: Jenkins reportó `SUCCESS`.
+
+**Conclusión:** queda resuelto el prerrequisito 1 (SSH de producción). Esta validación fue de sólo lectura: no modificó servicios, imágenes, configuración, archivos ni datos de PROD. La pertenencia de `deploy` al grupo `docker` otorga capacidad operativa equivalente a privilegios elevados sobre el motor Docker; debe tratarse como acceso administrativo.
+
+**Pendientes:** continúan sin validar el acceso de PROD al Registry, el mecanismo seguro para actualizar el archivo `.env` root-only, la restricción de la aprobación manual en Jenkins y la existencia de respaldos restaurables junto con una ventana de mantenimiento autorizada.
 
 
 ### Verificación posterior a una futura promoción
