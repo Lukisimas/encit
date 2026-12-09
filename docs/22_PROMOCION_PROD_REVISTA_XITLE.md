@@ -92,6 +92,22 @@ Validaciones locales estáticas:
 4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
 5. **Respaldo y ventana de mantenimiento:** antes de aprobar una promoción debe existir un respaldo reciente y restaurable de la base de datos y los archivos editoriales, además de una ventana autorizada. El pipeline solicita referencias, pero no crea ni verifica los respaldos ni valida la autorización de la ventana.
 
+### 5.1. Avance de la comprobación SSH (9-dic-2026)
+
+El administrador ejecutó comprobaciones de sólo lectura en el host de producción y en el contenedor Jenkins:
+
+- En PROD existe el usuario del sistema `deploy` (UID 1001, GID 1001) y pertenece al grupo `docker` (GID 989). Los directorios `/home/deploy` y `/home/deploy/.ssh` tienen permisos 700; `authorized_keys` pertenece a `deploy:deploy` y tiene permisos 600.
+- La clave pública autorizada en PROD, identificada como `jenkins-production-deploy`, tiene huella ED25519 `SHA256:yuxsqvMbai64aP8SXZC1ru6xCgu6kJ058eX3LFf13Q0`.
+- En `pruebas` se localizaron `production-deploy-ed25519` y `production-deploy-ed25519.pub`. La huella derivada de la clave privada coincide con la huella de la clave pública autorizada en PROD. No se documenta ni almacena el material privado.
+- La clave pública ED25519 del host PROD tiene huella `SHA256:5AAqf/LsYKOBpvI81iQKNhcB7IrD2GiR286bFTXW5yk`. La misma huella se obtuvo desde el contenedor Jenkins mediante `ssh-keyscan` y se contrastó con la clave leída directamente en PROD.
+- El host `10.129.101.2` quedó registrado en `/var/jenkins_home/.ssh/known_hosts`; `ssh-keygen -F` lo encontró en la línea 3.
+
+**Resultado parcial:** se validaron el usuario remoto, la clave pública autorizada, la correspondencia del par de claves y la identidad del host. Sin embargo, el administrador confirmó que todavía no existe la credencial Jenkins con ID `production-deploy-ssh`. Este identificador es el ID de una credencial de Jenkins, no un usuario del sistema operativo; el usuario remoto real es `deploy`.
+
+Se ejecutó desde el contenedor Jenkins una conexión SSH directa sin indicar `-i`, sin cargar un agente SSH y sin invocar un Pipeline con la credencial Jenkins. El resultado fue `Permission denied (publickey,password)`. Esta prueba **no valida ni descarta** la clave privada localizada en `pruebas`, porque no se demostró que el cliente SSH del contenedor la estuviera utilizando. La conexión autenticada desde Jenkins sigue pendiente de crear la credencial y probarla mediante el mecanismo seguro de Jenkins (por ejemplo, `sshagent`).
+
+No se cambió `authorized_keys`, no se copió la clave privada al contenedor, no se creó la credencial y no se modificó ningún servidor durante estas comprobaciones.
+
 ### Verificación posterior a una futura promoción
 
 Después de una promoción debe comprobarse desde el exterior `https://xitle.encit.unam.mx/` y revisarse la ejecución efectiva de worker y scheduler. El smoke test interno del pipeline no cubre esos dos puntos. Esta verificación es posterior a la promoción y no sustituye los cinco prerrequisitos anteriores.
