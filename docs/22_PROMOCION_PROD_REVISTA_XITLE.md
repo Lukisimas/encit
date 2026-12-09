@@ -196,6 +196,20 @@ El administrador compartió la salida de inspecciones de sólo lectura en el hos
 **Diseño pendiente:** crear y revisar un auxiliar root-owned que sólo acepte una referencia OJS por digest y modifique exclusivamente OJS_IMAGE. Debe validar estrictamente el valor, rechazar variables duplicadas o formatos inesperados, preservar el resto del contenido, conservar root:root y modo 600, escribir mediante archivo temporal en el mismo sistema de archivos y reemplazo atómico, y fallar sin cambios ante cualquier condición no prevista. La política sudo debe autorizar únicamente ese auxiliar y no un shell, editor, cp, tee o escritura general del archivo. Se debe recordar que el grupo docker concede a deploy capacidad equivalente a root sobre el daemon; por ello, el auxiliar es principalmente una salvaguarda operativa y no una barrera frente a una cuenta comprometida.
 
 
+### 5.6. Diseño y revisión del auxiliar para OJS_IMAGE (9-dic-2026)
+
+Se elaboró un borrador de auxiliar Python 3 para la ruta fija `/srv/encit/apps/revista/prod/.env`, con ubicación propuesta `/usr/local/sbin/encit-revista-set-image`. Su interfaz recibe dos argumentos: digest SHA-256 esperado y digest SHA-256 nuevo. El auxiliar construye internamente la referencia completa del Registry, de modo que no acepta repositorios ni nombres de imagen arbitrarios.
+
+El contrato propuesto limita la operación a la variable `OJS_IMAGE`: comprobar formato de ambos digests, propietario/grupo `root:root`, modo `600`, archivo regular y sin enlaces adicionales; exigir exactamente una definición de `OJS_IMAGE`; comparar el digest actual con el esperado; conservar el resto del archivo byte por byte; crear un temporal en el mismo directorio; aplicar `root:root` y modo `600`; sincronizar y reemplazar atómicamente; y limpiar temporales ante fallos. La salida no debe revelar valores del `.env`.
+
+**Corrección pendiente en el borrador:** la detección de la definición debe rechazar también variantes ambiguas como espacios iniciales, `OJS_IMAGE =` o `export OJS_IMAGE=`, en lugar de contar únicamente líneas que comiencen exactamente con `OJS_IMAGE=`. Sólo se aceptará una línea simple con la sintaxis esperada. El borrador aún requiere pruebas automatizadas en un entorno aislado antes de considerarse revisado para instalación.
+
+**Hallazgo de integración:** la cuenta `deploy` no puede leer el `.env` root-only. Docker Compose necesita leer ese archivo para resolver interpolaciones al procesar el proyecto. Por ello, cambiar el valor mediante el auxiliar no basta para que los comandos Compose ejecutados directamente como `deploy` funcionen. No se deben ampliar permisos del `.env`. Debe diseñarse por separado un wrapper root-owned que ejecute exclusivamente las operaciones Compose previstas, con directorio, archivo Compose, proyecto y servicios fijos; no se debe conceder un shell root ni autorización irrestricta para ejecutar Docker como root.
+
+La pertenencia de `deploy` al grupo `docker` ya concede capacidad equivalente a root sobre el daemon; por ello, el auxiliar y el wrapper son controles de procedimiento y reducción de errores, no una frontera de seguridad frente a una cuenta comprometida.
+
+**Estado:** diseño preliminar; no se instaló el auxiliar, no se creó regla sudoers, no se leyó ni modificó el `.env`, no se ejecutó Docker Compose y no se modificó PROD. La promoción sigue bloqueada por los prerrequisitos 3, 4 y 5.
+
 ### Verificación posterior a una futura promoción
 
 Después de una promoción debe comprobarse desde el exterior `https://xitle.encit.unam.mx/` y revisarse la ejecución efectiva de worker y scheduler. El smoke test interno del pipeline no cubre esos dos puntos. Esta verificación es posterior a la promoción y no sustituye los cinco prerrequisitos anteriores.
