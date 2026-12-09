@@ -86,7 +86,7 @@ Validaciones locales estáticas:
 
 ## 5. Cinco prerrequisitos pendientes antes de habilitar la promoción
 
-1. **SSH de producción:** la documentación existente contempla `production-deploy-ssh`, pero su existencia, clave autorizada en `deploy@10.129.101.2` y autenticación efectiva no están verificadas. También debe verificarse la huella de host de PROD e instalarse en el `known_hosts` persistente de Jenkins. Se mantiene `StrictHostKeyChecking=yes`.
+1. **SSH de producción:** se verificaron la cuenta remota `deploy`, la clave pública autorizada, la correspondencia con la clave privada localizada en `pruebas`, la huella ED25519 del host y su registro en el `known_hosts` persistente de Jenkins. Falta crear/verificar la credencial Jenkins `production-deploy-ssh` y completar una conexión autenticada mediante un Pipeline ejecutado dentro de `node`, manteniendo `StrictHostKeyChecking=yes`.
 2. **Registry desde PROD:** no está confirmada la autenticación del usuario `deploy` al Registry en el host productivo. El preflight ejecuta `docker manifest inspect` desde PROD y se detendrá si no puede consultar el digest.
 3. **Actualización segura de `.env`:** el borrador del pipeline requiere escribir únicamente `OJS_IMAGE` en `.env`. La versión actual del script exige que el archivo pertenezca a `deploy` y sea escribible por esa cuenta. Esto debe revisarse antes de continuar: `.env` contiene contraseñas de MariaDB y SMTP, por lo que no se debe cambiar su propietario o ampliar sus permisos simplemente para satisfacer el pipeline. Si se confirma el esquema de protección root-only utilizado en PROD, habrá que diseñar una operación privilegiada muy acotada o un mecanismo alternativo revisado. No se ha autorizado modificar propietarios, permisos ni el archivo real.
 4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
@@ -102,11 +102,44 @@ El administrador ejecutó comprobaciones de sólo lectura en el host de producci
 - La clave pública ED25519 del host PROD tiene huella `SHA256:5AAqf/LsYKOBpvI81iQKNhcB7IrD2GiR286bFTXW5yk`. La misma huella se obtuvo desde el contenedor Jenkins mediante `ssh-keyscan` y se contrastó con la clave leída directamente en PROD.
 - El host `10.129.101.2` quedó registrado en `/var/jenkins_home/.ssh/known_hosts`; `ssh-keygen -F` lo encontró en la línea 3.
 
-**Resultado parcial:** se validaron el usuario remoto, la clave pública autorizada, la correspondencia del par de claves y la identidad del host. Sin embargo, el administrador confirmó que todavía no existe la credencial Jenkins con ID `production-deploy-ssh`. Este identificador es el ID de una credencial de Jenkins, no un usuario del sistema operativo; el usuario remoto real es `deploy`.
+**Resultado parcial:** se validaron el usuario remoto, la clave pública autorizada, la correspondencia del par de claves y la identidad del host. El administrador indicó inicialmente que no existía la credencial Jenkins con ID `production-deploy-ssh`; posteriormente se intentó una prueba con `sshagent`, pero el resultado no permite confirmar si la credencial ya fue creada o está disponible. Este identificador es el ID de una credencial de Jenkins, no un usuario del sistema operativo; el usuario remoto real es `deploy`.
 
-Se ejecutó desde el contenedor Jenkins una conexión SSH directa sin indicar `-i`, sin cargar un agente SSH y sin invocar un Pipeline con la credencial Jenkins. El resultado fue `Permission denied (publickey,password)`. Esta prueba **no valida ni descarta** la clave privada localizada en `pruebas`, porque no se demostró que el cliente SSH del contenedor la estuviera utilizando. La conexión autenticada desde Jenkins sigue pendiente de crear la credencial y probarla mediante el mecanismo seguro de Jenkins (por ejemplo, `sshagent`).
+Se ejecutó primero desde el contenedor Jenkins una conexión SSH directa sin indicar `-i`, sin cargar un agente SSH y sin invocar un Pipeline con la credencial Jenkins. El resultado fue `Permission denied (publickey,password)`. Esta prueba **no valida ni descarta** la clave privada localizada en `pruebas`, porque no se demostró que el cliente SSH del contenedor la estuviera utilizando.
 
 No se cambió `authorized_keys`, no se copió la clave privada al contenedor, no se creó la credencial y no se modificó ningún servidor durante estas comprobaciones.
+
+### 5.2. Diagnóstico del primer intento con `sshagent` en Jenkins (9-dic-2026)
+
+El administrador compartió el log de una ejecución de Pipeline que invocó `sshagent` directamente, sin envolverlo en un bloque `node`. Jenkins devolvió:
+
+```text
+MissingContextVariableException: Required context class hudson.FilePath is missing
+Perhaps you forgot to surround the sshagent step with a step that provides this, such as: node
+```
+
+El error corresponde al contexto de ejecución del Pipeline: `sshagent` requiere un agente y un espacio de trabajo (`hudson.FilePath`). **No es un rechazo de autenticación SSH** y la ejecución terminó antes de ejecutar el comando remoto. Por tanto, no confirma ni descarta la validez de la credencial.
+
+La prueba debe repetirse con el paso `sshagent` dentro de `node`, por ejemplo:
+
+```groovy
+node {
+    stage('Probar SSH a PROD') {
+        sshagent(credentials: ['production-deploy-ssh']) {
+            sh '''
+                set -eu
+                ssh -o BatchMode=yes \\
+                    -o StrictHostKeyChecking=yes \\
+                    deploy@10.129.101.2 \\
+                    'id && docker version --format "{{.Server.Version}}"'
+            '''
+        }
+    }
+}
+```
+
+El comando sólo consulta la identidad remota y la versión del motor Docker; no modifica PROD. Debe utilizarse el ID exacto de la credencial configurada en Jenkins. Si la prueba vuelve a fallar, se debe analizar el nuevo error para distinguir entre credencial inexistente/no accesible, clave rechazada o problema de conexión.
+
+
 
 ### Verificación posterior a una futura promoción
 
