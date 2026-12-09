@@ -1,1 +1,103 @@
-[object Object]
+# Preparación del pipeline de promoción de Revista Xitle a PROD
+
+**Fecha de incorporación documental:** 9 de diciembre de 2026
+**Estado:** diseño preliminar y validación estática parcial; no está habilitado para ejecución productiva. Requiere resolver los cinco prerrequisitos operativos descritos en la sección 5 y corregir las restricciones de aprobación y escritura de `.env`.
+**Alcance:** preparación del flujo Jenkins; no se ejecutó promoción ni se modificó PROD.
+
+## 1. Fuentes y datos confirmados
+
+El administrador confirmó como directorio de despliegue de producción:
+
+```text
+/srv/encit/apps/revista/prod
+```
+
+También compartió los nombres de las variables del `.env` real. No se copiaron valores de contraseñas, credenciales SMTP ni otros secretos a este documento o al Jenkinsfile.
+
+La referencia `OJS_IMAGE` reportada para el `.env` de PROD es:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+Esta referencia coincide con el digest del manifiesto del build #7 y con el digest validado en el despliegue TEST. El valor del `.env` no demuestra por sí solo qué imagen ejecutan actualmente los contenedores de PROD; el preflight propuesto contrasta el `.Config.Image` real de cada contenedor con el `.env`.
+
+El Compose recibido declara el proyecto `encit-revista-prod` y cuatro servicios:
+
+| Servicio | Imagen | Tratamiento propuesto |
+|---|---|---|
+| `web` | `OJS_IMAGE` | Promover |
+| `worker` | `OJS_IMAGE` | Promover |
+| `scheduler` | `OJS_IMAGE` | Promover |
+| `db` | MariaDB 11.8.9 fijada por digest | No modificar |
+
+Los tres servicios OJS comparten `config.inc.php`, archivos privados, `public` y `cache`. La configuración se monta como sólo lectura. La base MariaDB utiliza su propio volumen persistente.
+
+No existe `deploy/production/.env.example` en el repositorio Gitea `encit/revista`, según confirmó el administrador. El pipeline no depende de ese archivo ni propone crearlo.
+
+## 2. Diseño del pipeline
+
+Archivo preparado para el repositorio Gitea `encit/encit-infrastructure`:
+
+```text
+repos/revista/ci/Jenkinsfile.deploy-prod
+```
+
+Job independiente propuesto: `promocion-revista-prod`.
+
+Parámetros:
+
+- `SOURCE_BUILD`: build de `revista-xitle` del que se obtiene `release-manifest.json` (valor inicial 7).
+- `PROMOTE_PROD`: booleano con valor predeterminado `false`.
+
+Etapas:
+
+1. Recuperar y validar el manifiesto: repositorio, rama `main`, commit, versión OJS `3.5.0-6`, tag y digest.
+2. Verificar que el digest existe en Gitea Container Registry.
+3. Confirmar por SSH estricto que TEST ejecuta el mismo digest del manifiesto.
+4. Ejecutar preflight de sólo lectura en PROD: Compose, servicios, redes, imagen MariaDB, montajes, `config.inc.php` instalado, estado de MariaDB y referencias de imagen en ejecución.
+5. Comparar la imagen real de `web`, `worker` y `scheduler` con el valor de `OJS_IMAGE` del `.env`. Si los tres ya ejecutan el digest objetivo, terminar como no-op.
+6. Si `PROMOTE_PROD=true` y el digest es distinto, solicitar aprobación manual y referencias de respaldo y ventana de mantenimiento.
+7. Descargar el digest y actualizar coordinadamente `web`, `worker` y `scheduler` con `--no-deps`. No se selecciona `db`.
+8. Cambiar únicamente `OJS_IMAGE` en el `.env`, preservando el resto del archivo y sus metadatos. Si falla la promoción o la verificación, restaurar el valor anterior y los tres servicios usando la imagen anterior que el preflight comprobó localmente.
+
+La comprobación funcional propuesta verifica que los tres contenedores estén activos y usen el mismo ID de imagen; para `web`, comprueba además una respuesta HTTP interna 2xx/3xx. No acredita ejecución funcional de trabajos del worker o scheduler ni sustituye una comprobación pública HTTPS posterior.
+
+## 3. Límites de seguridad y persistencia
+
+- La promoción utiliza el digest del manifiesto; no reconstruye la imagen en PROD.
+- No ejecuta `docker compose down`, no elimina contenedores de base de datos ni utiliza `--remove-orphans`.
+- La operación Compose selecciona exclusivamente `web`, `worker` y `scheduler`, con `--no-deps`.
+- No modifica `config.inc.php`, la base de datos ni los directorios persistentes.
+- El preflight exige que `db` esté `healthy` y que el `.env` coincida con la imagen que realmente ejecutan los tres servicios OJS.
+- El cambio de `.env` se limita a la línea `OJS_IMAGE`; el resto de las variables permanece sin cambios.
+- El pipeline fija la versión OJS `3.5.0-6`. Una actualización de versión OJS o una migración de esquema requiere revisar por separado el contrato del manifiesto y el procedimiento de actualización de base de datos.
+
+## 4. Validación realizada sobre el archivo preparado
+
+Validaciones locales estáticas:
+
+- Los cuatro bloques de shell del Jenkinsfile pasaron `bash -n` después de aplicar el escape de cadenas de Groovy.
+- Los tres scripts Bash remotos pasaron `bash -n`.
+- Los bloques Python embebidos pasaron compilación sintáctica.
+- El Compose recibido se pudo analizar como YAML y se contrastó la estructura de servicios e imágenes con las condiciones del pipeline.
+
+**Límite:** el entorno de preparación no dispone de Groovy ni de un Jenkins Pipeline Linter. Por tanto, no se afirma que el Jenkinsfile completo haya pasado compilación Groovy ni validación en Jenkins. Tampoco se creó el Job, no se ejecutó el pipeline, no se abrió una conexión SSH a PROD y no se modificó ningún servicio o archivo de producción.
+
+## 5. Cinco prerrequisitos pendientes antes de habilitar la promoción
+
+1. **SSH de producción:** la documentación existente contempla `production-deploy-ssh`, pero su existencia, clave autorizada en `deploy@10.129.101.2` y autenticación efectiva no están verificadas. También debe verificarse la huella de host de PROD e instalarse en el `known_hosts` persistente de Jenkins. Se mantiene `StrictHostKeyChecking=yes`.
+2. **Registry desde PROD:** no está confirmada la autenticación del usuario `deploy` al Registry en el host productivo. El preflight ejecuta `docker manifest inspect` desde PROD y se detendrá si no puede consultar el digest.
+3. **Actualización segura de `.env`:** el borrador del pipeline requiere escribir únicamente `OJS_IMAGE` en `.env`. La versión actual del script exige que el archivo pertenezca a `deploy` y sea escribible por esa cuenta. Esto debe revisarse antes de continuar: `.env` contiene contraseñas de MariaDB y SMTP, por lo que no se debe cambiar su propietario o ampliar sus permisos simplemente para satisfacer el pipeline. Si se confirma el esquema de protección root-only utilizado en PROD, habrá que diseñar una operación privilegiada muy acotada o un mecanismo alternativo revisado. No se ha autorizado modificar propietarios, permisos ni el archivo real.
+4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
+5. **Respaldo y ventana de mantenimiento:** antes de aprobar una promoción debe existir un respaldo reciente y restaurable de la base de datos y los archivos editoriales, además de una ventana autorizada. El pipeline solicita referencias, pero no crea ni verifica los respaldos ni valida la autorización de la ventana.
+
+### Verificación posterior a una futura promoción
+
+Después de una promoción debe comprobarse desde el exterior `https://xitle.encit.unam.mx/` y revisarse la ejecución efectiva de worker y scheduler. El smoke test interno del pipeline no cubre esos dos puntos. Esta verificación es posterior a la promoción y no sustituye los cinco prerrequisitos anteriores.
+
+## 6. Estado de GitHub y alcance documental
+
+Antes de incorporar este documento, el 9-dic-2026 se verificó que el PR #5 (`docs/estado-produccion-xitle-2026-12-04` → `main`) continuaba abierto y sin fusionar. Su HEAD era `ef32b746bd7b5b240dfd9791fc2fc57d94bc65eb`; la rama existía y contenía los dos archivos previos `docs/08_CHECKLIST_GO_LIVE.md` y `docs/21_VALIDACION_HTTPS_XITLE.md`. Se comprobó el SHA de ambos archivos antes de escribir.
+
+Este documento se incorpora a la rama del PR #5 mediante un commit independiente. El Jenkinsfile de promoción permanece como borrador local: no se publicó en Gitea, no se creó el Job en Jenkins y no se ejecutó ningún pipeline de PROD. El PR no se fusiona como parte de esta autorización.
