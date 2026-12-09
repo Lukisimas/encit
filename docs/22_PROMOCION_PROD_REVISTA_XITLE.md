@@ -88,7 +88,7 @@ Validaciones locales estáticas:
 
 1. **SSH de producción: RESUELTO.** Se completó una conexión autenticada desde Jenkins mediante `sshagent` dentro de `node`, con `BatchMode=yes` y `StrictHostKeyChecking=yes`. La cuenta remota respondió como `deploy` (UID/GID 1001; grupos `deploy` y `docker`) y el daemon Docker respondió `29.7.2`. La prueba confirma que la credencial Jenkins utilizada permite autenticarse contra `10.129.101.2`. Se mantiene el uso de verificación estricta de host.
 2. **Registry desde PROD: RESUELTO.** El administrador ejecutó en el host `produccion`, como usuario `deploy`, `docker manifest inspect` sobre el digest objetivo y obtuvo `REGISTRY_PROD_OK`. La consulta confirma que el digest es accesible desde PROD con las credenciales disponibles para esa cuenta. Fue una comprobación de metadatos: no ejecutó `docker pull`, no descargó la imagen y no modificó credenciales, contenedores ni archivos.
-3. **Actualización segura de `.env`:** el borrador del pipeline requiere escribir únicamente `OJS_IMAGE` en `.env`. La versión actual del script exige que el archivo pertenezca a `deploy` y sea escribible por esa cuenta. Esto debe revisarse antes de continuar: `.env` contiene contraseñas de MariaDB y SMTP, por lo que no se debe cambiar su propietario o ampliar sus permisos simplemente para satisfacer el pipeline. Si se confirma el esquema de protección root-only utilizado en PROD, habrá que diseñar una operación privilegiada muy acotada o un mecanismo alternativo revisado. No se ha autorizado modificar propietarios, permisos ni el archivo real.
+3. **Actualización segura de `.env`: PENDIENTE DE DISEÑO.** Se confirmó en PROD que /srv/encit/apps/revista/prod/.env pertenece a root:root y tiene modo 600; los directorios de la ruta también pertenecen a root. deploy no puede leer ni modificar directamente el archivo. No se identificaron reglas sudo relacionadas con deploy ni auxiliares existentes para OJS/Revista. No se deben cambiar propietario, grupo, ACL ni permisos del .env para satisfacer el pipeline. Se diseñará un auxiliar root-owned, limitado a validar y sustituir exclusivamente OJS_IMAGE, con escritura atómica, conservación de propietario/modo y manejo de errores/recuperación. La autorización sudo, si se utiliza, deberá permitir invocar únicamente ese auxiliar y con argumentos estrictamente validados. Como deploy pertenece al grupo docker, esta medida reduce errores operativos, pero no crea una frontera de seguridad frente a una cuenta deploy comprometida. No se ha creado el auxiliar, modificado sudoers ni tocado el .env real.
 4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
 5. **Respaldo y ventana de mantenimiento:** antes de aprobar una promoción debe existir un respaldo reciente y restaurable de la base de datos y los archivos editoriales, además de una ventana autorizada. El pipeline solicita referencias, pero no crea ni verifica los respaldos ni valida la autorización de la ventana.
 
@@ -155,7 +155,7 @@ La línea final `[Gitea] do not publish assets due to source being no GiteaSCMSo
 
 **Conclusión:** queda resuelto el prerrequisito 1 (SSH de producción). Esta validación fue de sólo lectura: no modificó servicios, imágenes, configuración, archivos ni datos de PROD. La pertenencia de `deploy` al grupo `docker` otorga capacidad operativa equivalente a privilegios elevados sobre el motor Docker; debe tratarse como acceso administrativo.
 
-**Pendientes:** continúan sin validar el acceso de PROD al Registry, el mecanismo seguro para actualizar el archivo `.env` root-only, la restricción de la aprobación manual en Jenkins y la existencia de respaldos restaurables junto con una ventana de mantenimiento autorizada.
+**Pendientes en ese momento:** el mecanismo seguro para actualizar el archivo `.env` root-only, la restricción de la aprobación manual en Jenkins y la existencia de respaldos restaurables junto con una ventana de mantenimiento autorizada. El acceso al Registry quedó validado posteriormente y se documenta en la sección 5.4.
 
 
 ### 5.4. Acceso al Registry desde PROD (9-dic-2026)
@@ -177,6 +177,23 @@ git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c
 Esta comprobación no demuestra todavía que el host pueda descargar todas las capas de la imagen ni que el procedimiento de promoción funcione de extremo a extremo. No se ha ejecutado ninguna operación de despliegue.
 
 **Pendientes:** continúan abiertos los prerrequisitos 3 (mecanismo seguro para actualizar el `.env` root-only), 4 (restricción de la aprobación manual en Jenkins) y 5 (respaldos restaurables y ventana de mantenimiento autorizada).
+
+
+### 5.5. Inspección de protección del archivo .env en PROD (9-dic-2026)
+
+El administrador compartió la salida de inspecciones de sólo lectura en el host produccion:
+
+- namei -l /srv/encit/apps/revista/prod/.env confirmó que los directorios de la ruta y el archivo pertenecen a root:root; el archivo aparece como -rw-------.
+- stat confirmó propietario root, grupo root y modo 600.
+- La identidad remota deploy es UID/GID 1001 y pertenece a los grupos deploy y docker.
+- La primera consulta de sudo -n -l no pudo completarse: se solicitó contraseña y la autenticación falló. Esto no demuestra que sudo esté deshabilitado, pero tampoco acredita autorización sudo para deploy.
+- En una sesión administrativa, la consulta de ACL falló porque getfacl no está instalado. Por el uso de set -e, las consultas siguientes de esa ejecución no llegaron a ejecutarse.
+- En una ejecución posterior, el administrador informó que no hubo coincidencias en las reglas sudo de /etc/sudoers y /etc/sudoers.d para deploy, OJS, Revista o ENCiT.
+- La búsqueda de auxiliares encontró únicamente /usr/local/sbin/encit-certbot-renew.sh y /usr/local/sbin/encit-certbot-monitor.sh, ambos root:root con modo 750. No se encontró auxiliar existente para OJS/Revista.
+
+**Conclusión:** se confirma la protección root-only del .env. La ACL no pudo inspeccionarse porque falta la utilidad getfacl; no se debe inferir que no existan ACL a partir de esa falla. No se instalaron paquetes, no se modificaron permisos, propietarios, ACL, sudoers, archivos ni servicios.
+
+**Diseño pendiente:** crear y revisar un auxiliar root-owned que sólo acepte una referencia OJS por digest y modifique exclusivamente OJS_IMAGE. Debe validar estrictamente el valor, rechazar variables duplicadas o formatos inesperados, preservar el resto del contenido, conservar root:root y modo 600, escribir mediante archivo temporal en el mismo sistema de archivos y reemplazo atómico, y fallar sin cambios ante cualquier condición no prevista. La política sudo debe autorizar únicamente ese auxiliar y no un shell, editor, cp, tee o escritura general del archivo. Se debe recordar que el grupo docker concede a deploy capacidad equivalente a root sobre el daemon; por ello, el auxiliar es principalmente una salvaguarda operativa y no una barrera frente a una cuenta comprometida.
 
 
 ### Verificación posterior a una futura promoción
