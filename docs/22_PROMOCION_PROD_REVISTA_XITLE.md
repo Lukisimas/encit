@@ -87,7 +87,7 @@ Validaciones locales estáticas:
 ## 5. Cinco prerrequisitos pendientes antes de habilitar la promoción
 
 1. **SSH de producción: RESUELTO.** Se completó una conexión autenticada desde Jenkins mediante `sshagent` dentro de `node`, con `BatchMode=yes` y `StrictHostKeyChecking=yes`. La cuenta remota respondió como `deploy` (UID/GID 1001; grupos `deploy` y `docker`) y el daemon Docker respondió `29.7.2`. La prueba confirma que la credencial Jenkins utilizada permite autenticarse contra `10.129.101.2`. Se mantiene el uso de verificación estricta de host.
-2. **Registry desde PROD:** no está confirmada la autenticación del usuario `deploy` al Registry en el host productivo. El preflight ejecuta `docker manifest inspect` desde PROD y se detendrá si no puede consultar el digest.
+2. **Registry desde PROD: RESUELTO.** El administrador ejecutó en el host `produccion`, como usuario `deploy`, `docker manifest inspect` sobre el digest objetivo y obtuvo `REGISTRY_PROD_OK`. La consulta confirma que el digest es accesible desde PROD con las credenciales disponibles para esa cuenta. Fue una comprobación de metadatos: no ejecutó `docker pull`, no descargó la imagen y no modificó credenciales, contenedores ni archivos.
 3. **Actualización segura de `.env`:** el borrador del pipeline requiere escribir únicamente `OJS_IMAGE` en `.env`. La versión actual del script exige que el archivo pertenezca a `deploy` y sea escribible por esa cuenta. Esto debe revisarse antes de continuar: `.env` contiene contraseñas de MariaDB y SMTP, por lo que no se debe cambiar su propietario o ampliar sus permisos simplemente para satisfacer el pipeline. Si se confirma el esquema de protección root-only utilizado en PROD, habrá que diseñar una operación privilegiada muy acotada o un mecanismo alternativo revisado. No se ha autorizado modificar propietarios, permisos ni el archivo real.
 4. **Aprobación restringida en Jenkins:** el borrador contiene un paso `input`, pero todavía no restringe `submitter` a usuarios/grupo autorizados. Antes de habilitarlo debe identificarse el grupo o las cuentas autorizadas e incorporarse la restricción al Jenkinsfile. Sin esa configuración, el borrador no se considera apto para PROD.
 5. **Respaldo y ventana de mantenimiento:** antes de aprobar una promoción debe existir un respaldo reciente y restaurable de la base de datos y los archivos editoriales, además de una ventana autorizada. El pipeline solicita referencias, pero no crea ni verifica los respaldos ni valida la autorización de la ventana.
@@ -156,6 +156,27 @@ La línea final `[Gitea] do not publish assets due to source being no GiteaSCMSo
 **Conclusión:** queda resuelto el prerrequisito 1 (SSH de producción). Esta validación fue de sólo lectura: no modificó servicios, imágenes, configuración, archivos ni datos de PROD. La pertenencia de `deploy` al grupo `docker` otorga capacidad operativa equivalente a privilegios elevados sobre el motor Docker; debe tratarse como acceso administrativo.
 
 **Pendientes:** continúan sin validar el acceso de PROD al Registry, el mecanismo seguro para actualizar el archivo `.env` root-only, la restricción de la aprobación manual en Jenkins y la existencia de respaldos restaurables junto con una ventana de mantenimiento autorizada.
+
+
+### 5.4. Acceso al Registry desde PROD (9-dic-2026)
+
+El administrador ejecutó en el host `produccion`, como usuario `deploy`, la consulta del manifiesto del digest de OJS:
+
+```text
+REGISTRY_PROD_OK: el digest es accesible desde PROD
+```
+
+Digest consultado:
+
+```text
+git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13
+```
+
+**Resultado:** queda resuelto el prerrequisito 2. PROD puede consultar los metadatos del digest con el contexto de autenticación disponible para `deploy`. La prueba utilizó `docker manifest inspect`; no realizó `docker pull`, no descargó la imagen y no cambió credenciales, contenedores, configuración ni archivos.
+
+Esta comprobación no demuestra todavía que el host pueda descargar todas las capas de la imagen ni que el procedimiento de promoción funcione de extremo a extremo. No se ha ejecutado ninguna operación de despliegue.
+
+**Pendientes:** continúan abiertos los prerrequisitos 3 (mecanismo seguro para actualizar el `.env` root-only), 4 (restricción de la aprobación manual en Jenkins) y 5 (respaldos restaurables y ventana de mantenimiento autorizada).
 
 
 ### Verificación posterior a una futura promoción
