@@ -430,3 +430,18 @@ Siguiente diagnóstico, sin modificar el sistema:
 - [ ] No aplicar `chmod 777`, cambios recursivos de propietario/permisos ni modificaciones de configuración antes de confirmar la causa.
 
 **Alcance:** se documenta el mensaje literal reportado. No se ejecutó una nueva instalación, no se inspeccionaron ni cambiaron permisos, ACL, rutas, archivos, contenedores, bases de datos o servicios. La causa sigue pendiente de diagnóstico.
+
+
+### 5.11. Confirmación del entorno afectado: PROD (10-dic-2026)
+
+El usuario confirmó que el mensaje `Failed to copy plugin to destination folder` se produjo al intentar instalar PKP|PN desde el administrador de **PROD**. Por tanto, el siguiente diagnóstico debe limitarse inicialmente al contenedor web de producción `encit-revista-prod-web-1`, sin intervenir TEST.
+
+La hipótesis prioritaria es un problema de escritura o de resolución/acceso a la ruta de destino del plugin en PROD. Sigue siendo una hipótesis: todavía no se han inspeccionado la ruta efectiva, los montajes, los permisos/ACL ni la identidad efectiva de Apache/PHP. Las comprobaciones previas de ZIP y cURL no determinan estos permisos.
+
+- [x] Identificar el entorno del intento: PROD.
+- [ ] Localizar el directorio efectivo `plugins` y la categoría de destino del plugin PKP|PN.
+- [ ] Inspeccionar montajes del contenedor web PROD y metadatos de permisos/ACL de la ruta y sus directorios padre.
+- [ ] Identificar el usuario/grupo de los procesos Apache/PHP y evaluar su acceso efectivo.
+- [ ] Correlacionar el intento con los logs de PROD.
+
+**Alcance:** sólo se recibió la aclaración del entorno y se actualizó esta documentación. No se ejecutaron comandos en PROD ni se modificaron permisos, ACL, rutas, archivos, contenedores, bases de datos o servicios.
