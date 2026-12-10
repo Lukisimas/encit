@@ -935,3 +935,40 @@ Antes de considerar la promoción del cambio se requiere:
 TEST conserva deliberadamente sólo los servicios `db` y `web`; no se propone añadirle worker ni scheduler de forma permanente para esta validación.
 
 **Alcance:** se documentó el diff compartido por el administrador y su estado no confirmado en el árbol de trabajo local de Gitea. No se hizo commit ni push a Gitea, no se modificó el servidor PROD o TEST, y no se reconstruyeron imágenes, reiniciaron contenedores, ejecutaron tareas ni cambiaron permisos. El cambio permanece pendiente de validación aislada y de autorización independiente para cualquier despliegue productivo.
+
+
+### 5.20. Prueba aislada básica de worker/scheduler con UID/GID 33:33 (10-dic-2026)
+
+Se ejecutó una prueba desechable con la imagen exacta:
+
+`git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`
+
+La inspección confirmó que la imagen no define `Config.User`; Docker utiliza root por defecto cuando no se especifica un usuario. También se confirmó el entrypoint `docker-php-entrypoint`, el comando predeterminado `apache2-foreground` y el directorio de trabajo `/var/www/html`.
+
+La prueba se ejecutó con `docker run --rm`, `--network none`, `--user 33:33` y directorios `tmpfs` desechables para `/var/ojs-files`, `/var/www/html/cache` y `/var/www/html/public`. No se montaron archivos del host, configuración de OJS ni datos persistentes, y no hubo conexión a bases de datos.
+
+#### Resultados
+
+- [x] Identidad efectiva: `uid=33(www-data) gid=33(www-data)`.
+- [x] Lectura de `lib/pkp/tools/jobs.php` y `lib/pkp/tools/scheduler.php`.
+- [x] PHP CLI 8.3.37.
+- [x] Extensiones ZIP y CURL disponibles.
+- [x] Escritura como UID/GID 33 en `/var/ojs-files`, `/var/ojs-files/pln`, `/var/ojs-files/scheduledTaskLogs`, `/var/www/html/cache`, `/var/www/html/public` y `/tmp`.
+- [x] Resultado final reportado: `PRUEBA BÁSICA CORRECTA`.
+
+En una primera ejecución exploratoria se comprobó también la lectura de los dos scripts. Un chequeo adicional de `/var/www/html/config.TEMPLATE.inc.php` falló porque esa ruta no está presente en la imagen; se retiró ese archivo de la lista de requisitos y la prueba completa posterior terminó correctamente. Este resultado no afecta la lectura de los scripts de worker y scheduler.
+
+#### Alcance y pendientes
+
+La prueba acredita identidad, lectura de scripts y escritura básica en rutas operativas desechables. **No acredita el arranque funcional de worker ni scheduler, ni la ejecución correcta de trabajos de cola o tareas programadas.** No se invocaron `jobs.php` ni `scheduler.php`; no se ejecutaron tareas editoriales ni depósitos.
+
+- [x] Prueba básica aislada de identidad, lectura y escritura.
+- [ ] Validar la sintaxis y configuración resultante del Compose versionado.
+- [ ] Diseñar y ejecutar una validación funcional con base de datos y configuración exclusivamente desechables, sin conectividad con PROD y sin trabajos editoriales reales.
+- [ ] Revisar logs, señales, tareas y posibles rutas adicionales de escritura.
+- [ ] Confirmar el commit/push de la modificación en Gitea después de revisar el diff y las pruebas.
+- [ ] Evaluar por separado cualquier despliegue en PROD y obtener autorización explícita antes de ejecutarlo.
+
+TEST conserva deliberadamente sólo `db` y `web`; esta prueba no añadió worker ni scheduler a TEST. No se modificaron servicios, contenedores, permisos, imágenes, archivos ni datos en PROD o TEST.
+
+**Conclusión:** la prueba básica no detectó incompatibilidades de identidad, lectura o escritura con UID/GID 33:33 en las rutas evaluadas. El cambio sigue siendo una propuesta pendiente de validación funcional; no se considera aprobado para producción.
