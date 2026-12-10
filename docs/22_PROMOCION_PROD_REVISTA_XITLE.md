@@ -888,3 +888,50 @@ El servicio `web` debe conservar su arranque actual: Apache inicia como root y c
 - [ ] Revisar logs, tareas, señales, permisos y persistencia antes de considerar la promoción a PROD.
 
 **Alcance:** se documentaron los resultados de las inspecciones de sólo lectura compartidas por el administrador. No se modificaron Compose, Dockerfile, imagen, contenedores, usuarios, permisos, archivos, configuración, bases de datos ni servicios. No se ejecutaron trabajos ni tareas programadas y no se instaló ni activó PKP|PN.
+
+
+### 5.19. Preparación del cambio de identidad para worker/scheduler (10-dic-2026)
+
+A partir de la evaluación preliminar de la sección 5.18, se preparó un cambio mínimo en el Compose de producción versionado en el repositorio Gitea `encit/encit-infrastructure`, rama `main`.
+
+#### Cambio observado en el árbol de trabajo
+
+El administrador compartió el diff de:
+
+```text
+repos/revista/deploy/production/docker-compose.yml
+```
+
+El archivo agrega exclusivamente:
+
+```yaml
+worker:
+  user: "33:33"
+```
+
+y:
+
+```yaml
+scheduler:
+  user: "33:33"
+```
+
+La inspección previa reportó como base del repositorio el commit `68bb81f20c5165ed6d2123539d7a9f7e9a4f7c71`, rama `main`, con el árbol de trabajo inicialmente limpio. El diff compartido muestra las dos adiciones y no muestra cambios a los comandos, montajes, dependencias, redes o políticas de reinicio. El servicio `web` permanece sin cambios.
+
+**Estado de versionado:** el cambio fue observado en el árbol de trabajo local de Gitea como modificación no confirmada. No se ha reportado commit ni push de este cambio a Gitea; por tanto, no debe describirse como incorporado todavía a la rama remota ni como configuración efectiva de PROD.
+
+#### Validación y límites
+
+La modificación corresponde a la propuesta de ejecutar worker y scheduler con UID/GID `33:33` (`www-data`). La evidencia de la sección 5.18 sustenta su viabilidad preliminar: lectura de configuración y scripts PHP, y escritura en los directorios operativos inspeccionados. Sin embargo, todavía no demuestra el arranque ni el funcionamiento real de ambos servicios con esa identidad.
+
+Antes de considerar la promoción del cambio se requiere:
+
+- [ ] Validar la sintaxis y configuración resultante de Compose.
+- [ ] Probar el arranque de worker y scheduler como UID/GID `33:33` en un entorno aislado, sin conexión a la base de datos PROD ni ejecución de trabajos editoriales o depósitos.
+- [ ] Revisar logs, señales, tareas y posibles rutas adicionales de escritura.
+- [ ] Confirmar que la configuración versionada en Gitea se confirma y publica sólo después de revisar el resultado de las pruebas.
+- [ ] Evaluar por separado cualquier despliegue en PROD y obtener autorización explícita antes de ejecutarlo.
+
+TEST conserva deliberadamente sólo los servicios `db` y `web`; no se propone añadirle worker ni scheduler de forma permanente para esta validación.
+
+**Alcance:** se documentó el diff compartido por el administrador y su estado no confirmado en el árbol de trabajo local de Gitea. No se hizo commit ni push a Gitea, no se modificó el servidor PROD o TEST, y no se reconstruyeron imágenes, reiniciaron contenedores, ejecutaron tareas ni cambiaron permisos. El cambio permanece pendiente de validación aislada y de autorización independiente para cualquier despliegue productivo.
