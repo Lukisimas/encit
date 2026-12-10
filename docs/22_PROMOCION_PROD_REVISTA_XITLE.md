@@ -707,3 +707,36 @@ La configuración efectiva de PROD se reportó montada como sólo lectura. Se de
 - No ejecutar ningún cambio en PROD como parte de estas validaciones.
 
 **Alcance:** lectura focalizada del código oficial PKP|PN 4.0.1-0 y diseño de una propuesta. No se modificaron repositorios Gitea, Dockerfile, imagen, contenedores, permisos, ACL, configuración, base de datos ni servicios TEST/PROD. No se instaló ni habilitó el plugin.
+
+### 5.16. Confirmación de la arquitectura de tareas programadas en TEST (10-dic-2026)
+
+El administrador confirmó expresamente que **TEST no tiene instalados ni declarados los servicios `worker` y `scheduler`**. Esta es una diferencia intencional respecto de PROD, donde ambos servicios sí forman parte del despliegue. No debe tratarse como una omisión pendiente de corregir en TEST sin una decisión operativa expresa.
+
+#### Evidencia de sólo lectura compartida por el administrador
+
+- `docker compose ps --services` devolvió únicamente `db` y `web`.
+- `docker compose ps` mostró los contenedores `encit-revista-test-db-1` y `encit-revista-test-web-1` activos; no hay contenedores TEST de worker ni scheduler.
+- La inspección del contenedor web no encontró los ejecutables `cron` ni `crond`.
+- No se encontraron referencias a `scheduler.php` en las ubicaciones de cron inspeccionadas dentro del contenedor.
+- En el host `pruebas`, la búsqueda de referencias a `scheduler.php` en `/etc/crontab`, `/etc/cron.d` y `/var/spool/cron/crontabs` no devolvió coincidencias.
+- La consulta de timers systemd del host no mostró timers relacionados con OJS, Revista, scheduler o ENCiT.
+- La configuración Compose efectiva de TEST volvió a declarar únicamente `db` y `web`.
+
+#### Consecuencias para la validación de PKP|PN
+
+La inspección focalizada del código PKP|PN 4.0.1-0 (sección 5.15) identificó que la tarea de depósito necesita escribir bajo `files_dir/pln/` y `files_dir/scheduledTaskLogs/`, además de utilizar el directorio temporal PHP. En TEST se confirmó que `files_dir = /var/ojs-files`, que `www-data` puede escribir en `/var/ojs-files` y `/tmp`, y que no puede escribir en `/var/www/html/plugins` ni en `/var/www/html/plugins/generic`. Los subdirectorios `pln` y `scheduledTaskLogs` todavía no existían durante la inspección; no se crearon como parte de estas comprobaciones.
+
+La arquitectura actual de TEST permite analizar permisos y preparar la incorporación versionada del plugin, pero **no proporciona un ejecutor programado permanente**. Por tanto, no se puede afirmar que la tarea de depósito se ejecute automáticamente en TEST ni considerar validada su operación programada. Una prueba manual controlada del comando scheduler, si se decide realizar, sería distinta de disponer de un servicio scheduler permanente y requeriría definir previamente el alcance y evitar depósitos hacia PKP PN.
+
+No se propone instalar cron dentro del contenedor web ni añadir automáticamente servicios worker/scheduler a TEST. Cualquier cambio de arquitectura deberá diseñarse y autorizarse por separado, considerando que PROD sí dispone de esos servicios y que sus identidades, montajes y permisos deben verificarse para las rutas de trabajo del plugin.
+
+#### Estado
+
+- [x] Confirmar que Compose TEST declara sólo `db` y `web`.
+- [x] Confirmar que no hay cron/crond ni referencias locales a `scheduler.php` en el contenedor web inspeccionado.
+- [x] Confirmar que no se encontraron cron del host ni timers systemd relacionados con OJS/Revista.
+- [x] Registrar que la ausencia de worker/scheduler en TEST es intencional, según confirmación del administrador.
+- [ ] Definir, si se requiere validar tareas programadas en TEST, un procedimiento de ejecución controlada que no registre la revista ni envíe depósitos a PKP PN.
+- [ ] Verificar por separado las identidades y permisos efectivos de worker/scheduler en PROD para las rutas de datos del plugin, antes de habilitarlo allí.
+
+**Alcance:** se documentaron resultados de inspecciones de sólo lectura y la aclaración expresa del administrador. No se modificaron Compose, cron, timers, servicios, contenedores, imágenes, Dockerfile, permisos, configuración OJS ni bases de datos de TEST o PROD. No se instaló ni activó PKP|PN.
