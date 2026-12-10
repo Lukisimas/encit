@@ -740,3 +740,88 @@ No se propone instalar cron dentro del contenedor web ni añadir automáticament
 - [ ] Verificar por separado las identidades y permisos efectivos de worker/scheduler en PROD para las rutas de datos del plugin, antes de habilitarlo allí.
 
 **Alcance:** se documentaron resultados de inspecciones de sólo lectura y la aclaración expresa del administrador. No se modificaron Compose, cron, timers, servicios, contenedores, imágenes, Dockerfile, permisos, configuración OJS ni bases de datos de TEST o PROD. No se instaló ni activó PKP|PN.
+
+### 5.17. Identidades de ejecución y montajes de worker/scheduler en PROD (10-dic-2026)
+
+El administrador compartió resultados de inspección de sólo lectura de los contenedores PROD `web`, `worker` y `scheduler`, para determinar si las rutas requeridas por PKP|PN 4.0.1-0 están disponibles y bajo qué identidad se ejecutan los procesos.
+
+#### Estado de contenedores e imagen
+
+Los tres contenedores estaban activos al momento de la inspección:
+
+- `encit-revista-prod-web-1`: Up 7 days.
+- `encit-revista-prod-worker-1`: Up 53 minutes.
+- `encit-revista-prod-scheduler-1`: Up 7 days.
+
+El formato abreviado de la imagen mostrado por Docker fue `f023a639a7aa`, correspondiente al digest de imagen registrado previamente para OJS PROD:
+
+`git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`
+
+#### Montajes compartidos
+
+Los tres contenedores reportaron exactamente los mismos montajes:
+
+| Origen en host | Destino en contenedor | Modo |
+|---|---|---|
+| `/srv/encit/data/revista/prod/config/config.inc.php` | `/var/www/html/config.inc.php` | Sólo lectura |
+| `/data/encit/data/revista/prod/files` | `/var/ojs-files` | Lectura/escritura |
+| `/data/encit/data/revista/prod/public` | `/var/www/html/public` | Lectura/escritura |
+| `/srv/encit/data/revista/prod/cache` | `/var/www/html/cache` | Lectura/escritura |
+
+Esto confirma que web, worker y scheduler comparten el mismo volumen persistente de archivos y la misma configuración protegida como sólo lectura. No se requieren volúmenes distintos para las rutas de trabajo de PKP|PN.
+
+#### Identidades reales de los procesos
+
+La salida de procesos mostró:
+
+- **web:** PID 1 Apache maestro como `root`; procesos trabajadores Apache como `www-data`, UID/GID `33:33`.
+- **worker:** PID 1 ejecuta `php lib/pkp/tools/jobs.php work --sleep=3 --max-time=3600 --memory=256` como `root`.
+- **scheduler:** PID 1 ejecuta un bucle de shell como `root`, que invoca `php lib/pkp/tools/scheduler.php run` y espera 60 segundos entre iteraciones.
+
+La cuenta `www-data` existe en los tres contenedores con UID/GID `33:33`, pero su existencia no implica que worker o scheduler la utilicen. La evidencia de procesos indica que ambos ejecutores operan actualmente como UID 0.
+
+**Implicación de seguridad:** worker y scheduler tienen privilegios de root dentro de sus respectivos contenedores. Esto excede los privilegios necesarios para escribir en los volúmenes de datos y ejecutar PHP sobre código de la aplicación. No se cambia esa configuración en esta actualización; debe evaluarse como un endurecimiento separado, revisando previamente entrypoint, permisos de archivos, tareas, señales y compatibilidad del contenedor.
+
+#### Rutas de PKP|PN y pruebas de escritura
+
+En los tres contenedores, la configuración reportó `files_dir = /var/ojs-files`. Los metadatos observados fueron:
+
+| Ruta | Propietario:grupo | Modo | Resultado |
+|---|---:|---:|---|
+| `/var/ojs-files` | 33:33 | 750 | Existe |
+| `/var/ojs-files/pln` | — | — | No existe |
+| `/var/ojs-files/scheduledTaskLogs` | 33:33 | 755 | Existe |
+| `/tmp` | 0:0 | 1777 | Existe |
+| `/var/www/html/plugins/generic/pln` | — | — | No existe |
+
+La prueba de escritura ejecutada explícitamente como `www-data` produjo el mismo resultado en los tres contenedores:
+
+- `/var/ojs-files`: escribible.
+- `/var/ojs-files/scheduledTaskLogs`: escribible.
+- `/tmp`: escribible.
+- `/var/ojs-files/pln`: no existe; no se intentó crear.
+- `/var/www/html/plugins/generic/pln`: no existe porque PKP|PN aún no está incorporado a la imagen.
+
+La prueba de escritura como `www-data` no es una prueba de la identidad efectiva del worker o scheduler: ambos procesos principales son root. Por ello, no debe interpretarse como una demostración de que esos servicios estén ejecutándose con privilegios mínimos. Root puede acceder a las rutas, pero el objetivo de diseño debe ser que las tareas de OJS funcionen con una identidad no privilegiada y con escritura limitada a los directorios operativos.
+
+#### Diagnóstico y decisiones pendientes
+
+1. La topología de montajes es consistente: los tres servicios comparten `files_dir`, `public`, `cache` y la configuración de sólo lectura.
+2. Los directorios persistentes actuales permiten escritura a `www-data` en las rutas ya existentes necesarias para archivos y logs. El directorio específico `files_dir/pln/` aún no existe; no se creó durante la inspección.
+3. El código PKP|PN no está instalado en ninguno de los contenedores inspeccionados.
+4. Worker y scheduler ejecutan sus procesos principales como root. Antes de habilitar PKP|PN conviene revisar y, si es compatible, diseñar una ejecución con UID/GID `33:33`, conservando los permisos de lectura del código y escritura sólo en los volúmenes de datos, caché, público y temporales.
+5. No se debe cambiar ahora el usuario de ejecución, crear directorios, modificar permisos, reconstruir la imagen ni reiniciar servicios. Cualquier endurecimiento debe probarse primero con una imagen y despliegue controlados en el entorno que corresponda; TEST no tiene worker ni scheduler por decisión expresa del administrador (sección 5.16).
+
+#### Estado
+
+- [x] Confirmar que los tres contenedores PROD están activos.
+- [x] Confirmar que los tres comparten los mismos montajes y que `config.inc.php` es de sólo lectura.
+- [x] Identificar Apache workers como `www-data` y los procesos principales worker/scheduler como `root`.
+- [x] Confirmar `files_dir = /var/ojs-files` en los tres contenedores.
+- [x] Comprobar que `www-data` puede escribir en `/var/ojs-files`, `scheduledTaskLogs` y `/tmp`.
+- [x] Registrar que `files_dir/pln` y el directorio de código del plugin todavía no existen.
+- [ ] Revisar el Dockerfile, entrypoint y Compose efectivos para determinar por qué worker/scheduler arrancan como root y si admiten ejecución segura como UID/GID 33:33.
+- [ ] Diseñar y validar por separado el endurecimiento de worker/scheduler, sin afectar la operación actual.
+- [ ] Incorporar PKP|PN a una imagen inmutable y validar en un entorno de pruebas autorizado antes de cualquier promoción.
+
+**Alcance:** se documentaron las salidas de inspección compartidas por el administrador. No se ejecutaron comandos adicionales en PROD ni se modificaron Dockerfile, Compose, imágenes, contenedores, usuarios, permisos, montajes, archivos, configuración OJS, bases de datos o servicios. No se instaló ni activó PKP|PN y no se ejecutó manualmente el scheduler.
