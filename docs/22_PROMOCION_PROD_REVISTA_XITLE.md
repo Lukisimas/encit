@@ -624,3 +624,86 @@ El ajuste de propiedad/modos, la opción `allow_plugin_install`, la incorporaci�
 - [ ] Sólo después de validar TEST, evaluar y autorizar por separado cualquier cambio en PROD.
 
 **Alcance:** análisis documental y comparación Git de sólo lectura. No se aplicaron cambios en ningún entorno.
+
+
+### 5.15. Inventario focalizado de escritura del plugin PKP|PN 4.0.1-0 (10-dic-2026)
+
+Se inspeccionó el código fuente del tag oficial `v4_0_1-0` del repositorio `pkp/pln`, release identificado para OJS 3.5. La inspección se concentró en el punto de entrada del plugin, tarea programada, generador de depósitos, formularios/configuración, migración, manifiesto Composer y README. No se hizo una auditoría exhaustiva de cada archivo del repositorio ni de las dependencias de Composer.
+
+Archivos fuente consultados:
+- `PlnPlugin.php`, blob `d2d1118fca356b205604e43d3a8cc9c96ed5bef5`.
+- `classes/tasks/Depositor.php`, blob `ff2f261380b2e7d2a9d2b1a9f749d31022d64efe`.
+- `classes/DepositPackage.php`, blob `046a8d4b2ef25ae69da305a1d6219eab65738236`.
+- `classes/form/SettingsForm.php`, blob `0d72250dffe613c2175e2c5ab4d9da35de4be23e`.
+- `classes/migration/install/SchemaMigration.php`, blob `5e8137dd89274dc6bc0c4930b4ef564aaca40559`.
+- `composer.json`, blob `38ef1d5cd4d9537aafb732ddf877c9b1ab250725`.
+- `version.xml`, blob `63beccb8daaa804c50d688b9a31c11f7d4d40c70`.
+
+El `version.xml` declara versión `4.0.1.0`, fecha `2026-09-16` y compatibilidad de la serie 4.x con OJS 3.5. El `composer.json` requiere PHP `^8.2` y `whikloj/bagittools ^6.0`; la instalación manual debe ejecutar `composer install` en el directorio del plugin para producir `vendor/`. El README oficial indica instalar los archivos bajo `plugins/generic/pln` y ejecutar `php lib/pkp/tools/installPluginVersion.php plugins/generic/pln/version.xml` desde la raíz de OJS. Esa herramienta aplica la instalación/actualización de esquema y puede crear campos/tablas en la base de datos.
+
+#### Rutas que el plugin utiliza durante la ejecución
+
+**1. Código del plugin: `plugins/generic/pln/`**
+
+El punto de entrada carga clases, plantillas, XML de configuración y `vendor/autoload.php`. En las clases revisadas no se identificó escritura de archivos dentro del directorio del plugin durante el depósito normal. El código, `version.xml`, plantillas y dependencias Composer deben estar presentes en la imagen y ser legibles por PHP; no necesitan ser escribibles por Apache.
+
+**2. Depósitos: `files_dir/pln/`**
+
+La tarea `Depositor` obtiene el directorio privado de archivos de cada revista mediante `ContextFileManager` y crea `pln/`. `DepositPackage` usa subdirectorios por UUID para generar:
+- un documento Atom XML del depósito;
+- el directorio temporal de trabajo BagIt;
+- el paquete ZIP enviado al servidor de staging.
+
+El código crea, actualiza y elimina esos archivos durante el ciclo de preservación. Por ello, el directorio privado configurado como `files_dir` debe ser escribible por el usuario que ejecuta la tarea y persistente entre recreaciones de contenedores.
+
+**3. Bitácoras: `files_dir/scheduledTaskLogs/`**
+
+El README oficial indica que la tarea genera archivos diarios `PKPPLNDepositorTask-*` dentro de `scheduledTaskLogs` bajo el directorio privado de archivos. El directorio debe ser escribible por el proceso que ejecuta el scheduler. Esta ruta forma parte de la persistencia de OJS, no del código del plugin.
+
+**4. Temporales: `sys_get_temp_dir()`**
+
+`DepositPackage::generatePackage()` crea archivos temporales para la exportación y los términos mediante `tempnam(sys_get_temp_dir(), ...)`, los consume durante la generación del BagIt y después los elimina. En la imagen actual se debe comprobar que el directorio temporal efectivo de PHP (habitualmente `/tmp`) sea escribible por el usuario que ejecuta worker/scheduler. Si en el futuro se activa `ReadonlyRootfs=true`, habrá que proporcionar un montaje temporal escribible explícito.
+
+**5. Archivos editoriales de origen y código de OJS**
+
+El plugin lee los archivos editoriales desde `files_dir` y consulta esquemas XML de los plugins nativos de importación/exportación y de `lib/pkp`. Estas rutas necesitan lectura, no escritura. La configuración del plugin (incluidos acuerdos y preferencias por revista) se almacena en la base de datos; la migración crea/actualiza las tablas `pln_deposits` y `pln_deposit_objects`. No se identificó una necesidad de escribir código o configuración PHP del plugin durante el procesamiento.
+
+#### Implicaciones para los contenedores ENCiT
+
+La ruta configurada en el despliegue es `/var/ojs-files` para el directorio privado. Si `files_dir` en el `config.inc.php` efectivo apunta a esa ruta, las rutas de trabajo del plugin quedarán dentro del volumen persistente existente:
+- `/var/ojs-files/pln/`
+- `/var/ojs-files/scheduledTaskLogs/`
+
+El volumen debe estar disponible con escritura para el proceso que ejecuta la tarea. El plugin también requiere que `/tmp` sea escribible por ese proceso. No se propone crear volúmenes adicionales para `pln/`: deben residir dentro del directorio persistente `files_dir`.
+
+La fuente oficial no justifica mantener `plugins/` escribible por Apache. La corrección de propiedad del código y la incorporación de `vendor/` en la imagen son compatibles con la operación del plugin. El comando `installPluginVersion.php` debe ejecutarse en un procedimiento de instalación/actualización controlado, con conectividad a MariaDB y acceso de lectura al código; no debe ejecutarse durante el build ni automáticamente al arrancar cada réplica. La tarea programada diaria es independiente de esa migración.
+
+#### Propuesta mínima para el Dockerfile
+
+Una vez confirmada la estructura real del Dockerfile y las rutas que ya normaliza, la corrección de propiedad puede aplicarse después del `COPY --from=build` y antes de terminar la imagen. El patrón a evaluar es:
+
+```dockerfile
+# El código de OJS y los plugins se distribuyen como contenido inmutable.
+RUN chown -R root:root /var/www/html \
+    && find /var/www/html -xdev -type d -exec chmod go-w {} + \
+    && find /var/www/html -xdev -type f -exec chmod go-w {} + \
+    # Restaurar escritura sólo en los directorios operativos.
+    && chown -R www-data:www-data /var/www/html/cache /var/www/html/public /var/ojs-files
+```
+
+Este bloque es un patrón de revisión, no un parche listo para aplicar: antes de incorporarlo se deben comprobar las rutas existentes, enlaces simbólicos, modos especiales y el orden de las instrucciones actuales. `chmod go-w` conserva los bits de ejecución existentes y elimina escritura de grupo/otros; al ser el código propiedad de root, el usuario web no podrá modificarlo. Las instrucciones actuales que establecen los modos de los directorios operativos deben conservarse y ejecutarse después de la normalización, si así corresponde.
+
+La configuración efectiva de PROD se reportó montada como sólo lectura. Se debe conservar esa protección. La recomendación `allow_plugin_install = off` debe evaluarse y aplicarse mediante el mecanismo de configuración versionado/administrado, no mediante una edición manual del `.env` ni del contenedor. Esta opción impide la instalación de plugins desde la interfaz y es coherente con el modelo de plugins incorporados a imágenes versionadas.
+
+#### Validaciones pendientes antes de modificar el Dockerfile
+
+- Confirmar en TEST el valor efectivo de `files_dir` y que resuelve a `/var/ojs-files`.
+- Comprobar el usuario efectivo de los procesos web, worker y scheduler; verificar que cada uno puede escribir en `files_dir/pln`, `files_dir/scheduledTaskLogs` y el directorio temporal PHP.
+- Confirmar que `cache`, `public` y `files_dir` siguen escribibles por los procesos correspondientes después del endurecimiento.
+- Comprobar que `plugins/generic/pln` y el resto del código son legibles, pero no escribibles por `www-data`.
+- Incorporar `vendor/` durante la construcción de la imagen con el lockfile del release, sin ejecutar migraciones en el build.
+- Instalar/actualizar el plugin en TEST una sola vez con el comando oficial, después de respaldo de TEST; validar tablas, estado del plugin, tarea programada, logs, creación de paquete y transferencia sólo contra el entorno de pruebas autorizado.
+- No aceptar términos ni registrar la revista en PKP PN sin aprobación editorial/institucional y sin cumplir los criterios de elegibilidad (ISSN y al menos un artículo publicado).
+- No ejecutar ningún cambio en PROD como parte de estas validaciones.
+
+**Alcance:** lectura focalizada del código oficial PKP|PN 4.0.1-0 y diseño de una propuesta. No se modificaron repositorios Gitea, Dockerfile, imagen, contenedores, permisos, ACL, configuración, base de datos ni servicios TEST/PROD. No se instaló ni habilitó el plugin.
