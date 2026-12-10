@@ -331,7 +331,7 @@ Por tanto, el estado de `ZipArchive` en los contenedores actuales de `web`, `wor
 
 #### Estrategia de instalación compatible con imágenes inmutables
 
-1. Inspeccionar el Dockerfile que realmente construye `encit/revista` en Gitea, rama liberable `main), y comprobar si `zip` ya se compila o habilita. No asumir que el Dockerfile homónimo del repositorio de infraestructura es la fuente efectiva.
+1. Inspeccionar el Dockerfile que realmente construye `encit/revista` en Gitea, rama liberable `main`, y comprobar si `zip` ya se compila o habilita. No asumir que el Dockerfile homónimo del repositorio de infraestructura es la fuente efectiva.
 2. Consultar en cada entorno el runtime PHP de los tres servicios OJS y comprobar `extension_loaded('zip')` y `class_exists('ZipArchive')`. Registrar digest e imagen efectiva junto con el resultado.
 3. Si falta la extensión, modificar el Dockerfile de aplicación para instalar la dependencia de construcción libzip y compilar/habilitar `zip`; comprobar también la biblioteca runtime necesaria. No instalar paquetes directamente en `produccion` ni `pruebas`.
 4. Incorporar el plugin desde el release oficial fijado `v4_0_1-0` (o confirmar un release posterior compatible antes de cambiar la versión), conservar su licencia y dependencias Composer. No usar `main` sin pin.
