@@ -411,3 +411,22 @@ El árbol de trabajo local reportó además `M deploy/testing/compose.yaml`. Ese
 - [ ] Ejecutar la instalación/actualización del plugin en TEST y validar antes de planificar PROD.
 
 **Alcance de esta actualización:** se documentaron resultados proporcionados por el usuario y la inspección del Dockerfile compartido. No se instalaron archivos del plugin, no se modificaron Dockerfiles/repositorios Gitea, imágenes, contenedores, bases de datos ni configuración OJS. No se realizaron operaciones de despliegue en TEST o PROD.
+
+
+### 5.10. Mensaje literal del intento de instalación desde el administrador OJS (10-dic-2026)
+
+El usuario precisó el texto devuelto por el administrador al intentar instalar PKP|PN:
+
+`Failed to copy plugin to destination folder`
+
+No se indicó todavía si el intento ocurrió en TEST o PROD. El mensaje apunta a un fallo al copiar los archivos del plugin al directorio de destino; es compatible con un problema de permisos/escritura o de ruta/directorio, pero **no identifica por sí solo la causa**. La presencia de `ZipArchive` y cURL comprobada en los contenedores no descarta este tipo de fallo y tampoco demuestra que el directorio de plugins sea escribible por el proceso PHP/Apache.
+
+Siguiente diagnóstico, sin modificar el sistema:
+
+- [ ] Identificar el entorno (TEST o PROD) donde ocurrió el intento.
+- [ ] Obtener la ruta de destino configurada/efectiva para los plugins y comprobar propietario, grupo, modo, ACL y permisos de recorrido de cada directorio padre.
+- [ ] Identificar el usuario/grupo efectivo del proceso Apache/PHP y comprobar únicamente sus permisos efectivos de escritura sobre el destino.
+- [ ] Correlacionar el instante del intento con los logs de OJS, Apache y PHP para obtener el detalle de la operación de copia.
+- [ ] No aplicar `chmod 777`, cambios recursivos de propietario/permisos ni modificaciones de configuración antes de confirmar la causa.
+
+**Alcance:** se documenta el mensaje literal reportado. No se ejecutó una nueva instalación, no se inspeccionaron ni cambiaron permisos, ACL, rutas, archivos, contenedores, bases de datos o servicios. La causa sigue pendiente de diagnóstico.
