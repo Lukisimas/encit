@@ -560,3 +560,67 @@ La inspección de Git para comparar el Dockerfile con el commit de la imagen no 
 - [ ] Implementar la corrección en el Dockerfile, construir una nueva imagen y validar en TEST antes de cualquier cambio en PROD.
 
 **Alcance:** inspección y análisis del Dockerfile compartido. No se modificaron el repositorio Gitea, Dockerfile, imagen, contenedores, permisos, ACL, bases de datos ni servicios. No se ejecutó ninguna operación en PROD ni TEST.
+
+
+### 5.14. Confirmación del Dockerfile efectivo y política mínima de escritura para OJS 3.5 (10-dic-2026)
+
+#### Correspondencia del Dockerfile con la imagen publicada
+
+El administrador repitió la comparación Git desde el directorio correcto del repositorio local:
+
+- Directorio raíz: `/srv/encit/apps/revista/dev`.
+- Rama: `deploy/ojs-material-2026-12-03`.
+- HEAD: `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`.
+- Comparación: `git diff 21ae67c0dbfaf318b012d88f3df514cc1769188c ae3f15ba62678c66c7b9839f07ffe15c1cc39c53 -- Dockerfile`.
+- Resultado: salida vacía, sin diferencias.
+
+Por tanto, el Dockerfile de la rama local es idéntico al Dockerfile del commit de aplicación publicado `21ae67c`, al menos en el archivo comparado. Esto resuelve la comprobación de correspondencia que quedó pendiente en la sección 5.13. Se conserva como evidencia adicional la verificación del TAR oficial por SHA-256 y sus propietarios numéricos UID/GID 1000.
+
+#### Requisitos de escritura identificados en la documentación de PKP/OJS
+
+La documentación oficial consultada establece los siguientes principios:
+
+- El directorio privado `files_dir` almacena archivos editoriales y debe permanecer fuera del directorio público; la aplicación necesita acceso de lectura/escritura a ese directorio.
+- `public/` almacena archivos que deben servirse públicamente y requiere escritura para las cargas públicas.
+- `cache/` y sus subdirectorios de caché requieren escritura para las operaciones de caché de OJS.
+- El archivo `config.inc.php` puede necesitar escritura durante la instalación automática, pero después de instalar OJS debe protegerse para que el proceso web no pueda modificar la configuración.
+- La configuración oficial de OJS contempla `allow_plugin_install`, con opciones `on`, `gallery_only`, `upgrade_only` y `off`. El valor `off` deshabilita la instalación de plugins tanto por carga como por Plugin Gallery.
+- La guía de plugins documenta la carga de plugins externos y las operaciones de actualización desde la interfaz administrativa. Esas operaciones modifican el árbol de código de plugins; no son un requisito de escritura para atender solicitudes normales de la aplicación.
+
+Referencias oficiales:
+- PKP, [Securing Your System — File Permissions](https://docs.pkp.sfu.ca/admin-guide/en/securing-your-system/).
+- PKP, [OJS Configuration Template](https://github.com/pkp/ojs/blob/main/config.TEMPLATE.inc.php), sección `allow_plugin_install` y ajustes de caché/archivos.
+- PKP, [OJS/OMP/OPS Plugin Guide and Inventory](https://docs.pkp.sfu.ca/plugin-inventory/en/).
+
+#### Política mínima recomendada para la imagen
+
+Se recomienda adoptar una política de código inmutable:
+
+1. **Código de OJS y plugins:** propiedad `root:root`; Apache/PHP debe tener lectura y los permisos de ejecución que correspondan, pero no escritura. En la construcción de imagen se debe normalizar la propiedad y retirar escritura a grupo/otros sin destruir los bits de ejecución existentes. No se recomienda aplicar un `chmod` uniforme que reemplace todos los modos.
+2. **Directorios operativos escribibles por `www-data`:**
+   - `/var/www/html/cache`, incluidos sus subdirectorios.
+   - `/var/www/html/public`, incluidos los subdirectorios que OJS cree para archivos públicos.
+   - `/var/ojs-files` (o la ruta efectiva definida por `files_dir`), fuera del web root.
+3. **Configuración:** `config.inc.php` debe ser legible por PHP, pero no escribible por el proceso web después de completar la instalación. La propiedad/grupo/modo concretos deben comprobarse contra el montaje real antes de modificarlos; esta actualización no cambia la configuración existente.
+4. **Plugins:** fijar `allow_plugin_install = off` en la configuración de producción si se adopta el flujo de plugins versionados. Los plugins se incorporarían al Dockerfile/artefacto, con dependencias Composer resueltas durante el build cuando corresponda. Las tareas de instalación/actualización de versión que modifiquen la base de datos se ejecutarían separadamente, una sola vez por entorno y mediante un procedimiento controlado; nunca durante el build de la imagen.
+5. **Validación:** antes de publicar una imagen corregida, verificar en TEST que `www-data` puede escribir en `cache`, `public` y `files_dir`, y que no puede escribir en `plugins` ni en el código de OJS. Ejecutar además pruebas funcionales de cargas públicas/privadas, caché, worker, scheduler y del plugin incorporado.
+
+La alternativa de mantener `plugins/` escribible por Apache para conservar instalaciones desde la interfaz no es la recomendada: amplía la superficie de modificación del código de ejecución y contradice la política de imagen inmutable. `gallery_only` no resuelve ese riesgo, porque sigue permitiendo instalar desde la galería.
+
+#### Límites y comprobaciones todavía necesarias
+
+La documentación de PKP permite definir el mínimo general anterior, pero no sustituye la revisión del plugin PKP|PN 4.0.1-0 ni de otros plugins específicos. Antes de cerrar el Dockerfile deben identificarse posibles rutas de datos propias del plugin y comprobarse que no escribe dentro de su propio directorio de código. También debe inventariarse el árbol completo de OJS para confirmar si existe alguna ruta adicional que el runtime requiera modificar.
+
+El ajuste de propiedad/modos, la opción `allow_plugin_install`, la incorporación de PKP|PN y cualquier migración siguen siendo propuestas. No se modificaron Dockerfile, repositorios Gitea, imagen, contenedores, permisos, ACL, `.env`, configuración OJS, base de datos ni servicios de TEST o PROD. No se instaló ni registró PKP|PN.
+
+#### Estado
+
+- [x] Confirmar que el Dockerfile de la rama local es idéntico al del commit publicado `21ae67c`.
+- [x] Revisar en documentación oficial PKP las rutas generales de escritura de OJS y la opción `allow_plugin_install`.
+- [x] Definir la política recomendada de código inmutable y directorios de datos escribibles.
+- [ ] Inventariar rutas de escritura adicionales del árbol OJS y del plugin PKP|PN 4.0.1-0.
+- [ ] Preparar y revisar el cambio mínimo del Dockerfile, preservando modos ejecutables.
+- [ ] Construir una imagen nueva y validar permisos y flujos funcionales en TEST.
+- [ ] Sólo después de validar TEST, evaluar y autorizar por separado cualquier cambio en PROD.
+
+**Alcance:** análisis documental y comparación Git de sólo lectura. No se aplicaron cambios en ningún entorno.
