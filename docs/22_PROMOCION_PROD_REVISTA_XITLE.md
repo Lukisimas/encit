@@ -825,3 +825,66 @@ La prueba de escritura como `www-data` no es una prueba de la identidad efectiva
 - [ ] Incorporar PKP|PN a una imagen inmutable y validar en un entorno de pruebas autorizado antes de cualquier promoción.
 
 **Alcance:** se documentaron las salidas de inspección compartidas por el administrador. No se ejecutaron comandos adicionales en PROD ni se modificaron Dockerfile, Compose, imágenes, contenedores, usuarios, permisos, montajes, archivos, configuración OJS, bases de datos o servicios. No se instaló ni activó PKP|PN y no se ejecutó manualmente el scheduler.
+
+### 5.18. Viabilidad preliminar de ejecutar worker/scheduler como www-data en PROD (10-dic-2026)
+
+Se completó la inspección de sólo lectura del usuario predeterminado de la imagen, el entrypoint, la legibilidad del código OJS y las rutas de escritura requeridas por PHP CLI. El objetivo fue evaluar si los servicios `worker` y `scheduler` pueden dejar de ejecutarse como root.
+
+#### Imagen y arranque
+
+La imagen usada por PROD no define un usuario predeterminado: el metadato `Config.User` es `None`. Por tanto, Docker ejecuta como root los comandos de los servicios que no declaran `user`.
+
+La configuración efectiva de Compose no declara `user`, `entrypoint` ni una sustitución de entrypoint para `web`, `worker` o `scheduler`. Los comandos específicos de worker y scheduler sustituyen el comando predeterminado de Apache, pero no cambian la identidad del proceso.
+
+El entrypoint de la imagen, `/usr/local/bin/docker-php-entrypoint`, contiene únicamente la lógica estándar para ajustar argumentos que comienzan con guion y, después, ejecuta `exec "$@"`. No realiza inicializaciones ni cambios de propiedad que requieran privilegios de root.
+
+#### Código y configuración legibles
+
+En ambos contenedores, ejecutando las comprobaciones como `www-data` (UID/GID `33:33`), se confirmó lectura de:
+
+- `/var/www/html/config.inc.php`
+- `/var/www/html/lib/pkp/tools/jobs.php`
+- `/var/www/html/lib/pkp/tools/scheduler.php`
+
+Los scripts PHP pertenecen a UID/GID `1000:1000` y tienen modo `664`; el directorio `/var/www/html/lib` pertenece a `1000:1000` y tiene modo `775`. A pesar de esa propiedad, la prueba de lectura como `www-data` fue satisfactoria. No se requiere que el ejecutor sea propietario del código para leer y ejecutar esos scripts PHP.
+
+#### PHP CLI y escritura operativa
+
+En ambos contenedores, PHP CLI reportó versión `8.3.37`, SAPI `cli` y directorio temporal `/tmp`. No se configuraron valores explícitos para `upload_tmp_dir`, `session.save_path` ni `error_log`; PHP mostró sus valores predeterminados.
+
+Las pruebas realizadas como `www-data` dieron los siguientes resultados tanto en worker como en scheduler:
+
+| Ruta | Lectura/escritura comprobada |
+|---|---|
+| `/var/www/html/config.inc.php` | Lectura |
+| `/var/www/html/lib/pkp/tools/jobs.php` | Lectura |
+| `/var/www/html/lib/pkp/tools/scheduler.php` | Lectura |
+| `/var/ojs-files` | Escritura |
+| `/var/ojs-files/scheduledTaskLogs` | Escritura |
+| `/var/www/html/cache` | Escritura |
+| `/var/www/html/public` | Escritura |
+| `/tmp` | Escritura |
+
+La prueba confirmó además que `www-data` puede crear entradas bajo `/var/ojs-files`, por lo que el directorio `/var/ojs-files/pln` podrá crearse cuando corresponda. No se creó durante esta inspección.
+
+#### Evaluación
+
+Con la evidencia disponible, no se identificó una dependencia del entrypoint, de la lectura del código, de la configuración PHP CLI o de las rutas operativas inspeccionadas que obligue a ejecutar worker y scheduler como root. Por ello, **es viable preparar y probar una configuración con `user: "33:33"` en ambos servicios**, manteniendo intactos sus comandos, montajes y política de reinicio.
+
+Esta conclusión es una evaluación de viabilidad, no una validación funcional completa: no se arrancaron procesos bajo UID/GID 33:33, no se ejecutaron trabajos de cola ni tareas programadas con esa identidad y no se inspeccionaron todas las posibles escrituras indirectas de extensiones o tareas futuras. La modificación debe probarse primero en un entorno controlado, con supervisión de logs y verificación de persistencia, antes de considerar cualquier promoción a PROD.
+
+El servicio `web` debe conservar su arranque actual: Apache inicia como root y crea sus procesos trabajadores como `www-data`. No se propone aplicar `user: "33:33"` al servicio web.
+
+#### Estado y alcance
+
+- [x] Confirmar que la imagen no declara usuario predeterminado.
+- [x] Confirmar que el entrypoint sólo ejecuta el comando recibido y no requiere inicialización privilegiada.
+- [x] Confirmar que `www-data` puede leer configuración y scripts PHP de worker/scheduler.
+- [x] Confirmar PHP CLI 8.3.37 y `sys_get_temp_dir() = /tmp`.
+- [x] Confirmar escritura como `www-data` en archivos, logs, caché, público y temporales, en ambos contenedores.
+- [x] Confirmar que el directorio padre permite crear `/var/ojs-files/pln`, sin crearlo.
+- [ ] Preparar una modificación controlada de Compose que establezca `user: "33:33"` sólo en worker y scheduler.
+- [ ] Validar la modificación con ejecución real de ambos servicios bajo UID/GID 33:33 en un entorno de pruebas autorizado.
+- [ ] Revisar logs, tareas, señales, permisos y persistencia antes de considerar la promoción a PROD.
+
+**Alcance:** se documentaron los resultados de las inspecciones de sólo lectura compartidas por el administrador. No se modificaron Compose, Dockerfile, imagen, contenedores, usuarios, permisos, archivos, configuración, bases de datos ni servicios. No se ejecutaron trabajos ni tareas programadas y no se instaló ni activó PKP|PN.
