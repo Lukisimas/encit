@@ -363,3 +363,51 @@ Por tanto, el estado de `ZipArchive` en los contenedores actuales de `web`, `wor
 - [ ] Obtener aprobación editorial/institucional para aceptar los términos y registrar la revista en PKP PN.
 
 **Alcance de esta actualización:** investigación y documentación únicamente. No se modificó Gitea, Dockerfile, imagen, contenedores, bases de datos, configuración OJS ni servicios TEST/PROD. No se aceptaron términos de PKP PN ni se realizó ningún depósito.
+
+
+### 5.9. Evidencia de ZipArchive y primer intento de instalación desde OJS (10-dic-2026)
+
+El usuario reportó un intento de instalar **PKP|PN (PKP Preservation Network)** desde el administrador web de OJS. La operación devolvió un error. No se proporcionó el texto literal, código ni captura del error, por lo que la causa permanece **sin determinar**. No debe atribuirse automáticamente a la ausencia de ZipArchive.
+
+#### Comprobación de extensiones en contenedores actuales
+
+Se ejecutó la comprobación de sólo lectura con `php -r` dentro de los contenedores OJS. Los resultados reportados fueron:
+
+| Entorno | Servicio | Contenedor | PHP | ZIP / ZipArchive | cURL |
+|---|---|---|---|---|---|
+| TEST | web | `encit-revista-test-web-1` | 8.3.37 | SI / SI | SI |
+| PROD | web | `encit-revista-prod-web-1` | 8.3.37 | SI / SI | SI |
+| PROD | worker | `encit-revista-prod-worker-1` | 8.3.37 | SI / SI | SI |
+| PROD | scheduler | `encit-revista-prod-scheduler-1` | 8.3.37 | SI / SI | SI |
+
+Los cuatro contenedores reportaron la misma imagen inmutable:
+
+`git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`
+
+Conclusión: en los contenedores consultados, **ZipArchive y cURL ya están disponibles**. La evidencia cubre TEST web y los tres servicios PROD; no acredita otros contenedores o futuras imágenes.
+
+#### Inspección del Dockerfile de aplicación
+
+El usuario compartió el Dockerfile de la rama local `deploy/ojs-material-2026-12-03`, HEAD `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`. El archivo contiene:
+
+- En etapa de compilación: instalación de `libzip-dev` y compilación de la extensión PHP `zip` mediante `docker-php-ext-install`.
+- En etapa runtime: instalación de `libzip4`, biblioteca compartida requerida por ZIP.
+- Copia de las extensiones compiladas y de la configuración PHP desde la etapa de build.
+
+Esto es consistente con la comprobación directa de `ZipArchive` en los contenedores. **No se requiere añadir ZipArchive al Dockerfile de la imagen actualmente identificada**; no hay evidencia que justifique reconstruir la imagen por esa dependencia.
+
+El árbol de trabajo local reportó además `M deploy/testing/compose.yaml`. Ese cambio preexistente no fue inspeccionado ni modificado como parte de esta tarea y debe mantenerse separado.
+
+#### Estado y siguientes pasos de diagnóstico
+
+- [x] Comprobar PHP ZIP y la clase `ZipArchive` en TEST web.
+- [x] Comprobar PHP ZIP y la clase `ZipArchive` en PROD web, worker y scheduler.
+- [x] Comprobar cURL en los mismos contenedores.
+- [x] Revisar el Dockerfile compartido: ya compila ZIP y aporta `libzip4` al runtime.
+- [ ] Obtener el mensaje literal/captura del error devuelto por el administrador de OJS.
+- [ ] Revisar los logs de OJS/Apache/PHP del instante del intento, con redacción de secretos y datos personales.
+- [ ] Identificar si el fallo corresponde a descarga/instalación desde Plugin Gallery, permisos del directorio, conectividad, Composer/dependencias, compatibilidad del release o una operación de base de datos.
+- [ ] Confirmar el método reproducible de incorporación del release PKP|PN 4.0.1-0 al artefacto inmutable y validarlo en TEST.
+- [ ] Ejecutar la instalación/actualización del plugin en TEST y validar antes de planificar PROD.
+
+**Alcance de esta actualización:** se documentaron resultados proporcionados por el usuario y la inspección del Dockerfile compartido. No se instalaron archivos del plugin, no se modificaron Dockerfiles/repositorios Gitea, imágenes, contenedores, bases de datos ni configuración OJS. No se realizaron operaciones de despliegue en TEST o PROD.
