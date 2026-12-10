@@ -527,9 +527,31 @@ La política de imagen inmutable favorece que el código de OJS y sus plugins pe
 
 Este criterio es una propuesta de diseño, no un cambio aplicado. Antes de fijar permisos concretos se deben revisar los modos de los archivos/directorios del paquete y los requisitos de escritura de OJS 3.5, para no romper scripts ejecutables ni operaciones legítimas.
 
+#### Confirmación directa de los metadatos del TAR oficial
+
+El administrador descargó nuevamente el paquete `ojs-3.5.0-6.tar.gz`, verificó que su SHA-256 fuera `f5b85703b06e45cc82e56ef72b0a8f42a2f75237e5204dbd0146d9730a627c97` (resultado `OK`) e inspeccionó sus miembros con `tar --numeric-owner -tvzf`.
+
+La salida mostró directamente, entre otros:
+
+- `plugins/`: propietario/grupo numéricos `1000/1000`, modo `drwxrwxr-x` (775).
+- `plugins/importexport/` y subdirectorios: también `1000/1000`, modo 775.
+- Archivos bajo `plugins/importexport/users/`: `1000/1000`, modo `-rw-rw-r--` (664).
+
+Esto confirma que el propietario UID/GID 1000 observado en el contenedor ya viene en los metadatos del TAR oficial verificado; no es una asignación introducida por el Dockerfile. Junto con la extracción como root y el `COPY` sin `--chown`, queda confirmado el mecanismo que lleva esa propiedad a la imagen.
+
+La inspección de Git para comparar el Dockerfile con el commit de la imagen no produjo resultado: `git diff` respondió `Not a git repository`. Por tanto, sigue pendiente comprobar esa correspondencia desde un directorio de trabajo Git válido.
+
 #### Estado
 
 - [x] Inspeccionar el Dockerfile completo de la rama local indicada.
+- [x] Confirmar que la extracción del TAR y el `COPY` no especifican una propiedad alternativa.
+- [x] Verificar el SHA-256 del TAR oficial.
+- [x] Confirmar directamente que los directorios de plugins del TAR pertenecen a UID/GID 1000 y tienen modo 775.
+- [ ] Confirmar que el Dockerfile/commit inspeccionado corresponde a la fuente efectiva de la imagen publicada.
+- [ ] Revisar modos y requisitos de escritura del árbol OJS y definir una política de plugins inmutables.
+- [ ] Implementar la corrección en el Dockerfile, construir una nueva imagen y validar en TEST antes de cualquier cambio en PROD.
+
+ de la rama local indicada.
 - [x] Confirmar que la extracción del TAR y el `COPY` no especifican una propiedad alternativa.
 - [x] Identificar el mecanismo que conserva los propietarios numéricos desde el paquete hasta la imagen.
 - [ ] Inspeccionar los metadatos de propietario de los miembros del TAR oficial verificado por SHA-256.
