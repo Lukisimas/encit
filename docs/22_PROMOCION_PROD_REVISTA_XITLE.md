@@ -499,3 +499,42 @@ El modo `1777` de `/var/www/html` no concede escritura sobre sus subdirectorios:
 - [ ] Implementar y validar la corrección en una nueva imagen y en TEST, antes de cualquier cambio en PROD.
 
 **Alcance:** se documentaron los resultados proporcionados por el administrador y el diagnóstico derivado. Todas las comprobaciones descritas fueron de sólo lectura. No se modificaron permisos, ACL, archivos, Dockerfile, imágenes, contenedores, bases de datos ni servicios en TEST o PROD.
+
+
+### 5.13. Inspección del Dockerfile y origen probable de la propiedad UID/GID 1000 en plugins (10-dic-2026)
+
+El administrador compartió la inspección del Dockerfile versionado en la rama local `deploy/ojs-material-2026-12-03`, HEAD `ae3f15ba62678c66c7b9839f07ffe15c1cc39c53`. El árbol reportó un único archivo Dockerfile en la raíz.
+
+#### Instrucciones relevantes observadas
+
+- La etapa `build` parte de la imagen PHP fijada por digest y se ejecuta con el usuario predeterminado `root`.
+- Descarga el paquete oficial `ojs-3.5.0-6.tar.gz` desde PKP y verifica su SHA-256 antes de extraerlo.
+- Extrae el TAR con `tar -xzf ... --strip-components=1 -C /opt/ojs`, sin opciones de cambio de propietario.
+- La etapa runtime copia el árbol completo mediante `COPY --from=build /opt/ojs/ /var/www/html/`, sin `--chown`.
+- No hay instrucciones explícitas `USER`, `chown` ni `chmod` dirigidas a `/var/www/html/plugins`. El Dockerfile sí normaliza de forma explícita la propiedad/modo de `config.TEMPLATE.inc.php`, y asigna `www-data:www-data` a `cache`, `public` y `/var/ojs-files`.
+
+#### Explicación técnica
+
+La extracción del TAR se ejecuta como `root`. GNU tar, cuando extrae como root y no se le indica lo contrario, conserva por defecto la propiedad numérica registrada en los miembros del archivo. El `COPY` entre etapas conserva la propiedad numérica existente en el árbol de origen, al no especificarse `--chown`.
+
+Este flujo explica de manera consistente cómo los directorios de código, incluido `plugins`, pueden llegar a la imagen runtime con UID/GID `1000:1000`. Es compatible con la evidencia directa del contenedor PROD (sección 5.12) y no requiere que el Dockerfile asigne explícitamente ese UID/GID.
+
+**Límite de la evidencia:** todavía no se inspeccionaron los metadatos de propietario de los miembros del TAR oficial. Por ello, el origen en los metadatos del paquete es la explicación técnica más probable, no una comprobación directa del contenido del archivo TAR. La inspección compartida corresponde a la rama local indicada; antes de modificar el Dockerfile se debe confirmar que el mismo contenido/commit es la fuente efectiva de la imagen publicada en Gitea.
+
+#### Criterio de corrección a evaluar
+
+La política de imagen inmutable favorece que el código de OJS y sus plugins pertenezca a `root:root`, con permisos de lectura/ejecución adecuados para Apache, y que sólo los directorios que OJS necesita modificar durante la operación (por ejemplo, `cache`, `public` y el directorio privado de archivos) sean escribibles por `www-data`. Los plugins nuevos o actualizados se incorporarían al artefacto versionado, en vez de instalarse interactivamente dentro del contenedor.
+
+Este criterio es una propuesta de diseño, no un cambio aplicado. Antes de fijar permisos concretos se deben revisar los modos de los archivos/directorios del paquete y los requisitos de escritura de OJS 3.5, para no romper scripts ejecutables ni operaciones legítimas.
+
+#### Estado
+
+- [x] Inspeccionar el Dockerfile completo de la rama local indicada.
+- [x] Confirmar que la extracción del TAR y el `COPY` no especifican una propiedad alternativa.
+- [x] Identificar el mecanismo que conserva los propietarios numéricos desde el paquete hasta la imagen.
+- [ ] Inspeccionar los metadatos de propietario de los miembros del TAR oficial verificado por SHA-256.
+- [ ] Confirmar que el Dockerfile/commit inspeccionado corresponde a la fuente efectiva de la imagen publicada.
+- [ ] Revisar modos y requisitos de escritura del árbol OJS y definir una política de plugins inmutables.
+- [ ] Implementar la corrección en el Dockerfile, construir una nueva imagen y validar en TEST antes de cualquier cambio en PROD.
+
+**Alcance:** inspección y análisis del Dockerfile compartido. No se modificaron el repositorio Gitea, Dockerfile, imagen, contenedores, permisos, ACL, bases de datos ni servicios. No se ejecutó ninguna operación en PROD ni TEST.
