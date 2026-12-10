@@ -445,3 +445,57 @@ La hipótesis prioritaria es un problema de escritura o de resolución/acceso a 
 - [ ] Correlacionar el intento con los logs de PROD.
 
 **Alcance:** sólo se recibió la aclaración del entorno y se actualizó esta documentación. No se ejecutaron comandos en PROD ni se modificaron permisos, ACL, rutas, archivos, contenedores, bases de datos o servicios.
+
+
+### 5.12. Confirmación de permisos de escritura en el destino de plugins PROD (10-dic-2026)
+
+El administrador compartió los resultados de inspecciones de sólo lectura dentro de `encit-revista-prod-web-1`. La prueba se limitó al contenedor web de PROD; no se intervino TEST.
+
+#### Evidencia observada
+
+**Montajes y procesos (sección 5.11):**
+- El directorio `/var/www/html/plugins` no aparece entre los montajes del contenedor. Los únicos montajes reportados fueron `config.inc.php`, `/var/ojs-files`, `public` y `cache`.
+- El proceso maestro Apache corre como `root`; los procesos trabajadores corren como `www-data:www-data`. La identidad comprobada de `www-data` es UID/GID `33:33`.
+
+**Permisos y propiedad numérica:**
+- `/var/www/html`: UID/GID `33:33`, modo `1777`.
+- `/var/www/html/plugins`: UID/GID `1000:1000`, modo `775`.
+- `/var/www/html/plugins/generic`: UID/GID `1000:1000`, modo `775`.
+- La salida de `namei` confirma que los directorios `plugins` y `generic` pertenecen a UID/GID 1000. El contenedor no resolvió esos números a nombres de usuario/grupo y `stat` los mostró como `UNKNOWN:UNKNOWN`; por ello se conserva la identificación numérica y no se atribuye un nombre de cuenta.
+- La prueba explícita de escritura ejecutada como `www-data` devolvió `NO ESCRIBIBLE` tanto para `/var/www/html/plugins` como para `/var/www/html/plugins/generic`.
+
+**Sistema de archivos:**
+- `findmnt -T /var/www/html/plugins/generic` mostró que la ruta reside en el filesystem `overlay` del contenedor, con opción `rw`.
+- `ReadonlyRootfs=false`.
+- El filesystem reportó 415 GB totales, 389 GB disponibles y 2 % de uso; los inodos reportaron 1 % de uso.
+- `getfacl` no está instalado en el contenedor; por tanto, no se obtuvieron ACL. No se concluye que no existan ACL.
+
+#### Diagnóstico
+
+La causa inmediata del mensaje `Failed to copy plugin to destination folder` queda identificada: el proceso PHP/Apache que ejecuta OJS como `www-data` (UID/GID 33:33) no tiene permiso de escritura en los directorios de destino. Ambos directorios tienen modo `775`, pero pertenecen a UID/GID `1000:1000`; el usuario 33 no es propietario ni se ha demostrado que pertenezca al grupo 1000. La prueba efectiva de escritura confirma el rechazo.
+
+Se descartan como explicación de esta prueba la falta de espacio/inodos y el montaje global de sólo lectura. La ausencia de `plugins` en la lista de montajes indica además que el directorio pertenece al filesystem de la imagen/capa escribible del contenedor, no a un volumen persistente declarado en Docker.
+
+El modo `1777` de `/var/www/html` no concede escritura sobre sus subdirectorios: el sticky bit restringe la eliminación/renombrado de entradas dentro de ese directorio, pero no altera los permisos propios de `plugins` ni `generic`.
+
+#### Implicaciones y corrección por diseñar
+
+- No se recomienda resolverlo con `chmod 777`, ni con cambios recursivos de permisos/propietario.
+- Un cambio manual dentro del contenedor sería efímero y no constituiría una solución reproducible: al recrearlo desde la imagen, los metadatos del filesystem volverían a los definidos por ésta.
+- La solución permanente debe incorporarse al proceso de construcción de la imagen o a un mecanismo de inicialización controlado y reproducible. Debe otorgar escritura sólo al usuario/grupo que realmente necesita instalar plugins, conservando permisos de lectura/ejecución para el resto.
+- Antes de modificar el Dockerfile se debe inspeccionar cómo se crea y copia `/var/www/html/plugins`, por qué termina con UID/GID 1000 y si el mismo patrón afecta otros directorios de código. También debe definirse si la política de operación permitirá instalar plugins desde la interfaz web o si los plugins se incorporarán exclusivamente en imágenes versionadas. Para una imagen inmutable, la segunda opción es más consistente y evita depender de cambios interactivos que se pierdan al recrear el contenedor.
+- No se debe cambiar aún propietario, grupo, modo, ACL, Dockerfile, imagen, contenedores ni configuración OJS. La corrección requiere diseño, revisión y autorización antes de aplicarse.
+
+#### Estado
+
+- [x] Identificar el destino de plugins en PROD: `/var/www/html/plugins/generic`.
+- [x] Confirmar que el directorio no está montado como volumen independiente.
+- [x] Confirmar la identidad efectiva de los procesos Apache trabajadores: `www-data`, UID/GID 33:33.
+- [x] Confirmar propietario y modo numéricos de `plugins` y `generic`.
+- [x] Confirmar mediante prueba efectiva que `www-data` no puede escribir en ambos directorios.
+- [x] Comprobar que el filesystem está en modo lectura/escritura y que hay espacio e inodos disponibles.
+- [ ] Inspeccionar el Dockerfile y las instrucciones de copia/propiedad que producen UID/GID 1000 en `plugins`.
+- [ ] Definir y revisar la política de instalación de plugins y la corrección reproducible de permisos.
+- [ ] Implementar y validar la corrección en una nueva imagen y en TEST, antes de cualquier cambio en PROD.
+
+**Alcance:** se documentaron los resultados proporcionados por el administrador y el diagnóstico derivado. Todas las comprobaciones descritas fueron de sólo lectura. No se modificaron permisos, ACL, archivos, Dockerfile, imágenes, contenedores, bases de datos ni servicios en TEST o PROD.
