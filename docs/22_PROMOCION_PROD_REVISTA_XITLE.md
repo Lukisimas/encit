@@ -303,3 +303,63 @@ En integración de laboratorio se usará Compose sintético con variables fictic
 7. Respaldos restaurables y ventana de mantenimiento confirmados.
 
 **Estado:** diseño del orquestador y matriz de pruebas; no se ha escrito ni instalado el ejecutable en PROD, no hay regla sudoers, no se modificó .env, no se ejecutó Compose ni se descargó imagen en PROD. La autorización vigente cubre preparación y validación del diseño, no instalación ni promoción. El prerrequisito 3 sigue pendiente e incluye validar autenticación privilegiada del Registry; los prerrequisitos 4 y 5 también siguen pendientes.
+
+
+### 5.8. Preparación de PKP|PN y verificación de ZipArchive (10-dic-2026)
+
+Se inició la preparación para instalar el plugin **PKP|PN (PKP Preservation Network)** en los entornos TEST y PROD de Revista Xitle. Esta sección registra los requisitos y el plan; todavía no acredita la instalación del plugin ni la presencia de ZipArchive en las imágenes actualmente desplegadas.
+
+#### Compatibilidad y dependencias identificadas
+
+- La versión desplegada de OJS es 3.5.0-6.
+- El repositorio oficial `pkp/pln` publica la versión **PKP|PN 4.0.1-0 para OJS 3.5**. Es la versión candidata que debe fijarse por tag, no descargar `main` ni una referencia mutable.
+- El README oficial del plugin declara como requisitos OJS 3.5.0 o superior, soporte PHP cURL y soporte PHP ZipArchive.
+- El manual oficial de PHP indica que ZIP debe estar compilado/habilitado en PHP. En la imagen oficial PHP para Docker, la vía habitual de construcción es instalar la biblioteca de desarrollo libzip y compilar la extensión con `docker-php-ext-install zip`; la instrucción definitiva debe integrarse en el Dockerfile actual respetando su base Debian y las etapas existentes.
+- La documentación oficial del plugin recomienda Plugin Gallery. Para instalación manual, indica descargar un release compatible o el código de la rama correcta, ejecutar `composer install` en el directorio del plugin, ubicarlo en `plugins/generic/pln` y ejecutar `php lib/pkp/tools/installPluginVersion.php plugins/generic/pln/version.xml` desde la raíz de OJS.
+
+Fuentes oficiales consultadas:
+- PKP|PN README: https://github.com/pkp/pln/blob/main/README.md
+- Releases PKP|PN: https://github.com/pkp/pln/releases (versión candidata 4.0.1-0 para OJS 3.5)
+- Guía PKP PN: https://docs.pkp.sfu.ca/pkp-pn/en/
+- Manual PHP Zip: https://www.php.net/manual/en/zip.installation.php
+
+#### Evidencia histórica que no debe confundirse con el estado actual
+
+En la documentación de la inspección anterior de TEST se registró que una imagen local previa reportó la extensión PHP `zip` entre sus módulos (sección 34 de `docs/20_VALIDACION_IMAGEN_OJS_PREFLIGHT_COMPOSE_TEST.md`). Esa observación corresponde a una imagen/etapa anterior y no demuestra que la imagen actualmente referenciada por el digest desplegado en TEST y PROD incluya `ZipArchive`.
+
+Por tanto, el estado de `ZipArchive` en los contenedores actuales de `web`, `worker` y `scheduler` queda **pendiente de comprobación directa**. No se debe instalar paquetes en los hosts Debian: la dependencia corresponde al runtime PHP dentro de la imagen OJS.
+
+#### Estrategia de instalación compatible con imágenes inmutables
+
+1. Inspeccionar el Dockerfile que realmente construye `encit/revista` en Gitea, rama liberable `main), y comprobar si `zip` ya se compila o habilita. No asumir que el Dockerfile homónimo del repositorio de infraestructura es la fuente efectiva.
+2. Consultar en cada entorno el runtime PHP de los tres servicios OJS y comprobar `extension_loaded('zip')` y `class_exists('ZipArchive')`. Registrar digest e imagen efectiva junto con el resultado.
+3. Si falta la extensión, modificar el Dockerfile de aplicación para instalar la dependencia de construcción libzip y compilar/habilitar `zip`; comprobar también la biblioteca runtime necesaria. No instalar paquetes directamente en `produccion` ni `pruebas`.
+4. Incorporar el plugin desde el release oficial fijado `v4_0_1-0` (o confirmar un release posterior compatible antes de cambiar la versión), conservar su licencia y dependencias Composer. No usar `main` sin pin.
+5. Construir una nueva imagen con manifiesto y digest inmutable; ejecutar pruebas de imagen para comprobar PHP, `ZipArchive`, cURL, archivos del plugin y dependencias Composer.
+6. Desplegar primero en TEST, actualizando coordinadamente `web`, `worker` y `scheduler` mediante el procedimiento de imagen existente. No tocar MariaDB ni volúmenes.
+7. Ejecutar en TEST la instalación/actualización de versión del plugin contra la base TEST mediante el comando oficial indicado por PKP; comprobar el registro del plugin y la interfaz. No aceptar términos ni registrar el journal TEST en PKP PN, ni provocar depósitos de contenido de prueba.
+8. Sólo después de validar TEST, preparar la promoción del mismo digest a PROD. La actualización de esquema/registro del plugin en la base PROD es una operación distinta de incorporar archivos a la imagen y requiere ventana, respaldo restaurable y autorización operativa.
+9. En PROD, habilitar/configurar el plugin y aceptar los términos de PKP PN únicamente después de la aprobación institucional/editorial correspondiente. La elegibilidad requiere, entre otros criterios, un ISSN y al menos un artículo publicado; comprobarlos para cada revista.
+
+#### Consideraciones operativas y de preservación
+
+- El código del plugin debe formar parte de la imagen versionada. Instalarlo manualmente dentro del filesystem efímero de un contenedor mediante Plugin Gallery no es suficiente como estrategia permanente: una recreación del contenedor puede eliminar esos archivos si no están en un volumen persistente.
+- La migración/instalación de versión del plugin afecta la base de datos; debe ejecutarse una sola vez por entorno, de manera controlada, y no durante la construcción de la imagen.
+- La activación/configuración de PKP|PN y la aceptación de sus términos no deben automatizarse en TEST.
+- PKP PN es un servicio de preservación de largo plazo, no un respaldo operativo de OJS. Se mantienen los respaldos independientes de MariaDB y archivos editoriales.
+- La tarea programada del plugin y la transferencia al servidor de staging deben verificarse funcionalmente después de la configuración PROD; la mera presencia de la extensión o del plugin no acredita que se hayan preservado contenidos.
+
+#### Estado al cierre de esta actualización documental
+
+- [x] Confirmar que existe un release oficial PKP|PN para OJS 3.5: 4.0.1-0.
+- [x] Identificar los requisitos declarados por el plugin: OJS 3.5+, cURL y ZipArchive.
+- [x] Identificar el procedimiento oficial de instalación manual y actualización de versión.
+- [ ] Inspeccionar el Dockerfile efectivo de Gitea `encit/revista:main`.
+- [ ] Comprobar ZipArchive/cURL en los contenedores actuales de TEST y PROD.
+- [ ] Incorporar dependencia y plugin al Dockerfile si hacen falta.
+- [ ] Construir, probar y publicar una imagen inmutable.
+- [ ] Instalar/actualizar y validar el plugin en TEST sin registrarlo en PKP PN.
+- [ ] Aprobar y ejecutar promoción a PROD; aplicar la actualización de base de datos de manera controlada.
+- [ ] Obtener aprobación editorial/institucional para aceptar los términos y registrar la revista en PKP PN.
+
+**Alcance de esta actualización:** investigación y documentación únicamente. No se modificó Gitea, Dockerfile, imagen, contenedores, bases de datos, configuración OJS ni servicios TEST/PROD. No se aceptaron términos de PKP PN ni se realizó ningún depósito.
