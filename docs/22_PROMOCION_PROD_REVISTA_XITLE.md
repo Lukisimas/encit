@@ -1269,3 +1269,60 @@ La escritura posterior se realiza mediante `ConfigParser::writeConfig()`, que ex
 - Comprobar separadamente la zona horaria de la sesión/conexión MariaDB; el CLI no ejecuta `initializeDatabaseTimeZone()` cuando `timeZone` está ausente, por lo que no se presume que la sesión quede configurada por el instalador.
 
 **Estado y alcance:** conclusión derivada de la lectura de código y de la salida compartida por el administrador. Todavía no se ha ejecutado el instalador ni se ha creado el Compose efímero, la base de datos o los directorios de la prueba. No se modificaron PROD, TEST, la imagen, la plantilla ni recursos persistentes.
+
+
+### 5.32. Instalación CLI OJS desechable como UID/GID 33:33 y revisión de colas (11-dic-2026)
+
+Se completó en el host `pruebas` una instalación aislada y desechable de OJS 3.5.0-6 para validar que la instalación y los procesos auxiliares puedan ejecutarse como `www-data` (UID/GID `33:33`). El proyecto Compose utiliza el prefijo exclusivo `encit-ojs-uid33`, una red bridge interna sin conectividad externa ni puertos publicados, un volumen MariaDB nuevo y directorios temporales independientes. No se reutilizaron datos, configuraciones, volúmenes ni redes de PROD o TEST.
+
+#### Preparación y aislamiento
+
+- Imagen OJS: `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`.
+- Imagen MariaDB: `mariadb:11.8.9@sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`.
+- Compose: proyecto `encit-ojs-uid33`, red `encit-ojs-uid33_isolated` con `internal: true`, volumen `encit-ojs-uid33_db-data`; no se publicaron puertos.
+- Archivos temporales bajo `/srv/encit/tmp/encit-ojs-uid33`. El archivo `.env` quedó `root:root` modo `600`; no se incorporaron credenciales ni contraseñas al registro documental.
+- La copia temporal de `config.inc.php` y los directorios privados/públicos/cache pertenecieron a `www-data:www-data`. El archivo de configuración tuvo modo `660`; los directorios tuvieron modo `750`.
+- Se verificó que el proceso OJS se ejecutaba como `uid=33(www-data) gid=33(www-data)` y que podía escribir en `/var/ojs-files`, `/var/www/html/public` y `/var/www/html/cache`.
+- MariaDB alcanzó estado `healthy`. `@@system_time_zone` devolvió `UTC` y `TIMEDIFF(NOW(), UTC_TIMESTAMP())` devolvió `00:00:00`. Desde OJS se validó la conexión a la base desechable `ojs_uid33_test`; la sesión devolvió `SYSTEM`, con diferencia respecto de UTC igual a cero.
+
+#### Resultado de la instalación
+
+El instalador CLI se ejecutó como UID/GID `33:33`, con idioma principal `es`, locales adicionales vacíos, directorio privado `/var/ojs-files`, base de datos aislada y beacon desactivado. Se utilizaron credenciales aleatorias locales y exclusivas de la prueba; no se documentan los valores.
+
+El instalador informó:
+
+```text
+[post-install]
+Successfully installed version 3.5.0.6
+```
+
+La salida mostró la ejecución de las migraciones de OJS/PKP y la creación de datos y configuración. También aparecieron dos mensajes `Connection to "process /usr/sbin/sendmail -bs" has been closed unexpectedly`; no impidieron completar la instalación. No se configuró SMTP ni se utilizaron credenciales institucionales.
+
+Las verificaciones posteriores confirmaron:
+
+- `general.installed = On`.
+- 132 tablas en la base `ojs_uid33_test`, incluidas `users`, `journals`, `jobs` y `failed_jobs`.
+- Configuración y directorios conservan propietario `www-data:www-data`; los directorios necesarios continúan siendo escribibles por UID/GID `33:33`.
+- El instalador dejó inicialmente `general.time_zone` vacío, tal como se había anticipado por la ausencia del parámetro `timeZone` en el flujo CLI. Se corrigió únicamente el `config.inc.php` temporal para establecer `time_zone = "UTC"`; una lectura posterior con `parse_ini_file()` devolvió `'UTC'`.
+- La configuración temporal mantiene `trust_x_forwarded_for = Off` y `force_ssl = Off`; estos valores pertenecen exclusivamente a esta prueba aislada y no son una recomendación para PROD.
+
+#### Inspección de jobs y scheduler (sin ejecutar tareas)
+
+Después de la instalación se consultó `jobs.php list`. OJS informó `Hay 0 trabajos en cola`; la tabla de paginación no mostró trabajos pendientes. La consulta fue de lectura y no ejecutó ni consumió trabajos.
+
+Se consultó `scheduler.php list`, que informó `Timezone: UTC (config: general.time_zone)` y mostró los eventos programados predeterminados de PKP/OJS. Entre ellos:
+
+- `PKP\\task\\ProcessQueueJobs` está programado cada minuto (`* * * * *`).
+- `PKP\\task\\RemoveFailedJobs` y `PKP\\task\\RemoveExpiredInvitations` aparecen diariamente.
+- `PKP\\task\\StatisticsReport`, `PKP\\task\\RemoveUnvalidatedExpiredUsers`, `PKP\\task\\UpdateRorRegistryDataset` y `PKP\\task\\EditorialReminders` aparecen mensualmente.
+- También figuran tareas de geolocalización IP, DOAJ, recordatorios de revisión, depósito DOI, suscripciones, estadísticas de uso y notificaciones de acceso abierto.
+
+La lista reporta próximas ejecuciones según el reloj de la instancia y su zona UTC. La consulta `list` sólo enumeró la programación; no ejecutó tareas. En particular, no se ejecutaron `scheduler.php run/work/test` ni `jobs.php run/work/test`, y no se inició un daemon worker o scheduler.
+
+**Implicación para la siguiente prueba:** `ProcessQueueJobs` conecta la programación del scheduler con el procesamiento de la cola de jobs. Antes de arrancar un scheduler persistente o ejecutar una tarea, se deben revisar los efectos de las tareas listadas y definir una prueba controlada. La cola vacía confirma que al momento de la inspección no había trabajos pendientes, pero no demuestra todavía el funcionamiento del worker ni del scheduler.
+
+#### Alcance y conclusión
+
+La prueba confirma que OJS 3.5.0-6 puede instalarse mediante CLI como UID/GID `33:33`, completar las migraciones, crear la estructura de tablas y mantener la propiedad/escritura de los directorios requeridos. También confirma que el CLI deja vacía la zona horaria de configuración si no recibe `timeZone`; en esta prueba se corrigió exclusivamente el archivo efímero y se validó que el scheduler leyera UTC.
+
+No se modificaron PROD ni TEST, sus servicios, datos, imágenes, archivos, permisos o configuraciones. No se modificó Gitea ni Jenkins. No se ejecutaron jobs ni tareas programadas; la validación funcional de worker y scheduler permanece pendiente.
