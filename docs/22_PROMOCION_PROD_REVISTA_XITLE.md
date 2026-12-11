@@ -1213,3 +1213,19 @@ Para la prueba desechable, el procedimiento deberá copiar el template a un `con
 La lectura de `Installer::getParam()` confirma que devuelve `null` cuando un parámetro no está presente en el arreglo de parámetros. El fragmento revisado del constructor no aporta evidencia de un valor predeterminado para `timeZone`; sigue pendiente revisar el constructor completo y cualquier asignación explícita antes de decidir cómo fijar la zona horaria en la instalación CLI.
 
 **Estado y alcance:** inspección estática del código de instalación compartido por el administrador. No se ejecutó el instalador ni se creó el entorno efímero. No se modificaron imágenes, permisos, configuración, bases de datos, contenedores o servicios de TEST/PROD.
+
+
+### 5.29. Validación efectiva de locales y zona horaria del instalador CLI (11-dic-2026)
+
+Se realizó una consulta PHP dentro de un contenedor desechable sin red, copiando `config.TEMPLATE.inc.php` a `config.inc.php` únicamente en la capa efímera del contenedor para permitir el bootstrap de OJS. La consulta de `PKP\\facades\\Locale::getLocales()` devolvió, entre otros, `es` y `es_MX`; ambos aparecen en la lista efectiva de locales soportados. Para Xitle se conserva `es` como idioma principal.
+
+La inspección del constructor completo de `Installer` confirma que recibe `$params` y los asigna directamente a `$this->params`; no introduce valores predeterminados. La búsqueda de referencias a `timeZone` en el código de instalación encontró:
+
+- El formulario web define `UTC` como valor inicial (`InstallForm.php`).
+- El CLI no solicita ese campo en la secuencia de preguntas previamente inspeccionada.
+- `PKPInstall::preInstall()` inicializa la zona horaria de la base sólo si `getParam('timeZone')` devuelve un valor.
+- `PKPInstall::createConfig()` usa ese parámetro al actualizar `general.time_zone`.
+
+Por tanto, no se puede inferir que la instalación CLI establezca UTC por defecto. Antes de ejecutar la prueba se debe revisar cómo `InstallTool` construye el arreglo de parámetros y si existe una vía soportada para suministrar `timeZone=UTC` sin modificar el código de la imagen ni interferir con las preguntas interactivas. No se ha ejecutado todavía el instalador.
+
+**Estado y alcance:** locale `es` confirmado mediante bootstrap con configuración temporal; comportamiento de zona horaria confirmado por inspección estática. El contenedor de consulta fue desechable y sin red. No se creó el Compose de prueba, base de datos, red, volúmenes ni instalación OJS. No se modificaron PROD/TEST ni recursos persistentes.
