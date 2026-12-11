@@ -1406,7 +1406,7 @@ Esto confirma que el worker tomó y ejecutó el trabajo de prueba exitosamente. 
 
 #### Verificación posterior y alcance
 
-La consulta posterior compartida reportó `failed_jobs = 0`. No se recibió en la salida compartida el detalle de las consultas `SELECT` sobre `jobs` ni el conteo por cola, por lo que no se registra como verificada independientemente la ausencia de filas pendientes después de la ejecución.
+La consulta posterior de sólo lectura se repitió y su salida completa mostró únicamente `failed_jobs = 0`. Las dos consultas anteriores no devolvieron filas: `jobs` no contenía registros en `queuedTestJob` y tampoco había registros en ninguna otra cola. Por tanto, se confirma que el trabajo fue retirado de la cola después de su ejecución, que no quedaron trabajos pendientes en esta base de datos y que no se registraron trabajos fallidos.
 
 La prueba confirma el ciclo de despacho y ejecución de un único `TestJobSuccess` en la cola especial `queuedTestJob`, utilizando `--test --once`. No se ejecutó `jobs.php work`, no se inició un worker persistente y no se ejecutó ninguna tarea del scheduler.
 
