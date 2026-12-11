@@ -1090,3 +1090,38 @@ El scheduler también comprueba las condiciones de mantenimiento y sandbox antes
 7. Mantener pendiente la prueba del daemon scheduler hasta que la lista de eventos demuestre que no habrá efectos externos ni editoriales. En su caso, realizar una prueba acotada y detenerla expresamente.
 
 **Alcance:** la revisión se basó en la lectura de código compartida por el administrador. No se ejecutaron instalador, jobs ni scheduler; no se creó Compose temporal ni se modificó PROD o TEST. La validación funcional de ambos procesos permanece pendiente.
+
+
+### 5.24. Verificación de la identidad de instalación y parámetros del formulario OJS (11-dic-2026)
+
+Se continuó preparando una instancia OJS desechable en el host `pruebas` para validar worker y scheduler con UID/GID `33:33`. El administrador confirmó que el inventario inicial no mostró contenedores, volúmenes ni redes con el prefijo reservado `encit-ojs-uid33-`; por tanto, en esa inspección no existían recursos previos con ese nombre.
+
+#### Imágenes y permisos de la plantilla
+
+La imagen OJS se encontró localmente con el digest esperado:
+
+`git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13`
+
+La primera referencia de MariaDB utilizada en el comando de inspección estaba truncada y Docker devolvió `invalid checksum digest length`. La inspección posterior de imágenes locales confirmó que `mariadb:11.8.9` está disponible con el digest completo:
+
+`sha256:e1d5495f445654134f226f55a41ce0da227116f6f27f283101f405c794d841fc`
+
+La imagen MariaDB declara el entrypoint `docker-entrypoint.sh` y el comando `mariadbd`; no define un usuario explícito en `Config.User`.
+
+La prueba de lectura de `config.TEMPLATE.inc.php` como UID/GID `33:33` devolvió `Permission denied`. La inspección de sólo lectura como root precisó que el archivo pertenece a `root:root` y tiene modo `0640`. Esto explica el resultado: la plantilla no es legible por `www-data` en la imagen. La preparación de la instancia debe proporcionar una copia temporal legible y escribible por `33:33`, sin cambiar permisos de la imagen original ni de los entornos TEST/PROD.
+
+#### Parámetros de configuración observados
+
+La plantilla muestra, entre otros, `installed = Off`, `driver = mysqli`, `host = localhost`, valores de ejemplo `ojs` para usuario/contraseña/base de datos, `files_dir = files`, `public_files_dir = public`, charset `utf8` y `allowed_hosts = ''`. Son valores de plantilla y no deben reutilizarse como credenciales ni rutas finales de la prueba. La configuración temporal deberá apuntar al nombre DNS del servicio MariaDB dentro de la red privada del Compose y usar directorios exclusivos.
+
+#### Formulario de instalación
+
+La salida compartida contiene la implementación de `PKP\\install\\form\\InstallForm`. Confirma que el formulario web utiliza `UTC` como zona horaria inicial, obtiene el locale predeterminado del entorno, propone `mysqli` como controlador, `localhost` como host inicial y deriva valores iniciales de nombre de usuario/base de datos e identificador OAI del nombre de la aplicación y del host. El formulario valida locale, directorio de archivos, usuario/contraseña del administrador, correo, controlador, nombre de base y zona horaria.
+
+El formulario acepta `timeZone`, `locale`, `additionalLocales`, `filesDir`, datos del administrador, parámetros de base de datos, `oaiRepositoryId` y `enableBeacon`. Esta inspección corresponde al formulario web y **no demuestra por sí sola el orden exacto de preguntas ni las respuestas requeridas por el instalador CLI**. Esa secuencia aún debe verificarse en `PKP\\cliTool\\InstallTool` antes de automatizar la entrada estándar. Para la prueba se mantendrá desactivado el beacon y se utilizarán credenciales locales aleatorias, sin secretos institucionales.
+
+#### Estado de ejecución
+
+A la fecha de esta inspección no se había creado el proyecto Compose temporal, la red, los volúmenes, la base de datos ni contenedores bajo el prefijo `encit-ojs-uid33-`. Tampoco se había ejecutado el instalador. La decisión de ejecutar la instalación con UID/GID `33:33` queda establecida para la prueba aislada, pero su resultado todavía no está validado.
+
+**Alcance:** se documentaron las salidas de inspección compartidas por el administrador. No se modificaron imágenes, permisos, archivos, contenedores, redes, volúmenes, bases de datos ni servicios de PROD/TEST. No se ejecutó la instalación OJS ni se iniciaron worker o scheduler.
