@@ -1440,3 +1440,16 @@ Esto confirma que el bucle CLI del servicio invocó el scheduler durante el inte
 - El siguiente control es consultar, sin mostrar payloads, conteos por cola, trabajos reservados, antigüedad de disponibilidad y total de `failed_jobs` en la MariaDB de PROD. Después se revisará la definición Compose de `worker` y `scheduler`, incluidos usuario, comando y montajes.
 
 **Alcance:** lectura de logs compartidos por el administrador. No se detuvieron ni reiniciaron servicios, no se ejecutaron manualmente jobs o tareas, no se modificaron PROD ni TEST, y no se alteraron archivos, configuración, permisos, bases de datos, Jenkins o Gitea.
+
+### 5.36. Conteo de trabajos fallidos en PROD (11-dic-2026)
+
+El administrador ejecutó una consulta SQL de sólo lectura contra la MariaDB de producción. El resultado informado fue:
+
+```text
+trabajos_fallidos
+0
+```
+
+Esto confirma que la tabla `failed_jobs` tenía cero registros en el momento de la consulta. El administrador no compartió la salida de la consulta agrupada de la tabla `jobs`; por tanto, todavía no se puede concluir si existen trabajos pendientes o reservados ni afirmar que las colas estén vacías.
+
+**Siguiente control:** obtener un conteo total de `jobs` y, si existen registros, el desglose por cola, sin consultar ni mostrar el campo `payload`. No se ejecutaron ni eliminaron trabajos y no se modificó PROD.
