@@ -1534,3 +1534,12 @@ ERROR 1146 (42S02): Table 'ojs.plugins' doesn't exist
 Por tanto, esa consulta no produjo un inventario de plugins y no debe interpretarse como ausencia de plugins instalados o habilitados. Se requiere inspeccionar el esquema real de la base y localizar las tablas que almacenan la configuración de plugins antes de formular una consulta compatible con esta instalación.
 
 **Alcance:** inspección de nombres de claves de configuración y consulta SQL fallida de sólo lectura. No se modificaron configuración, base de datos, plugins, servicios ni datos de PROD/TEST.
+
+
+### 5.40. Identificación de almacenamiento de configuración de plugins en PROD (11-dic-2026)
+
+Para corregir la consulta inicial que buscaba una tabla `plugins`, se consultó `information_schema.COLUMNS` de la base activa. El resultado identificó `plugin_settings` con las columnas `plugin_setting_id`, `plugin_name`, `context_id`, `setting_name`, `setting_value` y `setting_type`.
+
+Este resultado identifica dónde se almacenan preferencias de plugins, pero por sí solo no determina qué plugins están habilitados. El siguiente paso de inspección será consultar únicamente las filas cuya preferencia sea `enabled`, sin seleccionar otras preferencias ni valores de configuración potencialmente sensibles.
+
+**Alcance:** consulta de sólo lectura a metadatos de esquema. No se modificaron configuración, base de datos, plugins, servicios ni datos de PROD/TEST.
