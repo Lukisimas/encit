@@ -1326,3 +1326,40 @@ La lista reporta próximas ejecuciones según el reloj de la instancia y su zona
 La prueba confirma que OJS 3.5.0-6 puede instalarse mediante CLI como UID/GID `33:33`, completar las migraciones, crear la estructura de tablas y mantener la propiedad/escritura de los directorios requeridos. También confirma que el CLI deja vacía la zona horaria de configuración si no recibe `timeZone`; en esta prueba se corrigió exclusivamente el archivo efímero y se validó que el scheduler leyera UTC.
 
 No se modificaron PROD ni TEST, sus servicios, datos, imágenes, archivos, permisos o configuraciones. No se modificó Gitea ni Jenkins. No se ejecutaron jobs ni tareas programadas; la validación funcional de worker y scheduler permanece pendiente.
+
+
+
+### 5.33. Encolado controlado de TestJobSuccess en la cola de pruebas (11-dic-2026)
+
+Se inició la validación funcional de la cola de trabajos en el entorno desechable `encit-ojs-uid33`, sin involucrar TEST ni PROD.
+
+#### Estado previo y contexto de ejecución
+
+- Los contenedores `encit-ojs-uid33-ojs-1` y `encit-ojs-uid33-db-1` estaban activos; MariaDB reportó estado `healthy`.
+- La imagen OJS y la imagen MariaDB corresponden a los digests registrados en la sección 5.32.
+- La primera invocación de `docker compose exec` como usuario no privilegiado falló con `open .../.env: permission denied`. No llegó a ejecutar el comando PHP.
+- La misma operación se repitió con `sudo docker compose exec`, respetando el modo `600` del archivo `.env`; no se cambiaron permisos ni propietarios.
+- Antes del encolado, la consulta de conteo de trabajos por cola no produjo filas y el conteo de `failed_jobs` devolvió `0`. La salida vacía del primer conteo no permite afirmar por sí sola que todas las colas estuvieran vacías ni cuantificar la cola especial de pruebas.
+
+#### Encolado
+
+Dentro del contenedor OJS se invocó, desde el host mediante Docker Compose:
+
+```bash
+php /var/www/html/lib/pkp/tools/jobs.php test --only=success
+```
+
+La ejecución se realizó con `sudo docker compose exec -T ojs` y OJS devolvió:
+
+```text
+[OK] El trabajo de prueba ejecutado con éxito está vinculado a la cola
+     queuedTestJob
+```
+
+El parámetro `--only=success` limita el despacho a `TestJobSuccess`; no se solicitó el trabajo de fallo. La operación confirma el despacho/encolado del trabajo exitoso en la cola especial `queuedTestJob`, pero **no confirma que el trabajo haya sido consumido ni ejecutado**.
+
+#### Estado y siguiente control
+
+En este punto no se ha ejecutado `jobs.php run`, `jobs.php work`, `scheduler.php run` ni `scheduler.php work`; tampoco se inició un worker o scheduler persistente. No se debe procesar la cola hasta consultar directamente en MariaDB el número y contenido de los trabajos de `queuedTestJob`, confirmar que hay exactamente un `TestJobSuccess` y que no existen otros trabajos en esa cola, y volver a verificar que `failed_jobs` está vacío. Sólo después de esa comprobación se podrá valorar la ejecución única y acotada del trabajo de prueba.
+
+**Alcance:** operación limitada a la base, red, volumen, configuración y contenedores desechables `encit-ojs-uid33`. No se modificaron PROD ni TEST, sus servicios o datos, la imagen, Jenkins o Gitea. No se alteraron permisos del `.env` ni se ejecutaron tareas programadas.
