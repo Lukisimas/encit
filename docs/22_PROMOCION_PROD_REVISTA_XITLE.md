@@ -1197,3 +1197,19 @@ La inspección de `PKPInstall::preInstall()` confirma que la inicialización de 
 **Pendientes:** confirmar `es` en la lista efectiva `Locale::getLocales()` mediante una inicialización de consulta que disponga de configuración temporal; revisar si el parámetro `timeZone` recibe algún valor por defecto; verificar el destino y permisos con que se escribe `config.inc.php`.
 
 **Alcance:** inspección de código y errores de consultas PHP aisladas compartidos por el administrador. No se ejecutó el instalador ni se crearon recursos efímeros. No se modificaron PROD, TEST, imágenes ni configuración persistente.
+
+
+### 5.28. Escritura de configuración por Installer y requisito de archivo previo (11-dic-2026)
+
+La inspección de `Installer::updateConfig()` y `ConfigParser` confirma el flujo de actualización de la configuración:
+
+- `Installer::updateConfig()` llama a `ConfigParser::updateConfig()` usando la ruta devuelta por `Config::getConfigFileName()` (derivada del directorio base de OJS y el nombre `config.inc.php`).
+- `ConfigParser::updateConfig()` devuelve error si el archivo no existe o no es legible; por tanto, el instalador no puede partir únicamente de `config.TEMPLATE.inc.php` sin preparar antes el archivo esperado.
+- `ConfigParser::writeConfig()` requiere que el archivo existente sea escribible o, si no existe, que el directorio padre permita crearlo.
+- La actualización conserva las opciones que no se incluyan en los parámetros y reescribe las opciones que sí se actualizan. Después se reinicia la caché de configuración.
+
+Para la prueba desechable, el procedimiento deberá copiar el template a un `config.inc.php` temporal dentro del contenedor o de un volumen exclusivo de la prueba, con lectura y escritura para UID/GID `33:33`. No se debe montar el archivo de configuración de TEST/PROD ni cambiar permisos de la imagen. La configuración temporal deberá apuntar a la base de datos y a los directorios privados/públicos exclusivos de la prueba.
+
+La lectura de `Installer::getParam()` confirma que devuelve `null` cuando un parámetro no está presente en el arreglo de parámetros. El fragmento revisado del constructor no aporta evidencia de un valor predeterminado para `timeZone`; sigue pendiente revisar el constructor completo y cualquier asignación explícita antes de decidir cómo fijar la zona horaria en la instalación CLI.
+
+**Estado y alcance:** inspección estática del código de instalación compartido por el administrador. No se ejecutó el instalador ni se creó el entorno efímero. No se modificaron imágenes, permisos, configuración, bases de datos, contenedores o servicios de TEST/PROD.
