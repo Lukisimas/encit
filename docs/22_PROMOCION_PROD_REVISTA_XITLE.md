@@ -1469,3 +1469,45 @@ El conteo total confirma que, en el momento de la consulta, la tabla `jobs` no c
 En conjunto con el resultado de la sección 5.36 (`failed_jobs = 0`), se concluye que en ese instante no había trabajos encolados ni trabajos fallidos registrados en PROD. Esta observación no implica que el worker esté detenido: el servicio persistente continúa siendo independiente del procesamiento automático asociado a solicitudes web y puede consumir trabajos que se generen posteriormente. Tampoco demuestra que la cola permanezca vacía de forma permanente.
 
 **Alcance:** consulta SQL de sólo lectura y conteo agregado; no se consultaron payloads ni se ejecutaron, reservaron o eliminaron trabajos. No se modificaron PROD, TEST, servicios, configuración, datos, Jenkins ni Gitea.
+
+
+### 5.38. Inventario de tareas programadas de OJS en PROD (11-dic-2026)
+
+El administrador ejecutó `scheduler.php list` dentro del contenedor `scheduler`, invocándolo desde el host `produccion`. La salida indicó:
+
+```text
+Timezone: America/Mexico_City (config: general.time_zone)
+```
+
+Se identificaron 14 tareas registradas:
+
+| Tarea | Programación reportada | Efecto potencial que requiere considerar |
+|---|---|---|
+| `PKP\\task\\StatisticsReport` | Mensual, día 1 | Generación de informes estadísticos. |
+| `PKP\\task\\RemoveUnvalidatedExpiredUsers` | Mensual, día 1 | Puede eliminar cuentas no validadas que cumplan las condiciones de expiración. |
+| `PKP\\task\\UpdateIPGeoDB` | Mensual, día 10 | Actualización de la base de geolocalización IP; puede requerir descarga externa. |
+| `PKP\\task\\ProcessQueueJobs` | Cada minuto | Procesamiento de la cola desde el scheduler; la configuración efectiva `process_jobs_at_task_scheduler = Off` hace que esta tarea no procese trabajos. El worker persistente es independiente. |
+| `PKP\\task\\RemoveFailedJobs` | Diario | Limpieza de trabajos fallidos conforme a la retención configurada. |
+| `PKP\\task\\RemoveExpiredInvitations` | Diario | Limpieza de invitaciones expiradas. |
+| `PKP\\task\\UpdateRorRegistryDataset` | Mensual, día 1 | Actualización del conjunto de datos del registro ROR. |
+| `APP\\plugins\\importexport\\doaj\\DOAJInfoSender` | Diario | Comunicación con DOAJ, condicionada por la configuración y habilitación del plugin. |
+| `PKP\\task\\ReviewReminder` | Diario | Puede enviar recordatorios relacionados con revisiones. |
+| `PKP\\task\\DepositDois` | Diario | Puede intentar depósitos de DOI en el servicio configurado. |
+| `PKP\\task\\EditorialReminders` | Mensual, día 1 | Recordatorios editoriales; puede generar correos. |
+| `APP\\tasks\\SubscriptionExpiryReminder` | Mensual, día 1 | Avisos relacionados con vencimientos de suscripciones. |
+| `APP\\tasks\\UsageStatsLoader` | Diario | Procesamiento o carga de estadísticas de uso. |
+| `APP\\tasks\\OpenAccessNotification` | Diario | Notificaciones relacionadas con publicaciones de acceso abierto. |
+
+La lista también mostró las próximas ejecuciones calculadas en la zona horaria `America/Mexico_City`. La frecuencia registrada no demuestra que una tarea haya ejecutado su lógica ni que haya producido efectos: las tareas pueden tener condiciones internas, depender de plugins, opciones de configuración, datos pendientes o servicios externos.
+
+#### Interpretación y precauciones
+
+- `schedule.task_runner = Off` desactiva el runner interno asociado a solicitudes web, pero no impide que el contenedor persistente invoque explícitamente `scheduler.php run`.
+- `process_jobs_at_task_scheduler = Off` evita que `ProcessQueueJobs` procese trabajos desde el scheduler. El worker persistente continúa siendo un mecanismo independiente.
+- Las tareas de recordatorios y notificaciones pueden generar comunicaciones; los depósitos DOI y la integración DOAJ pueden interactuar con servicios externos.
+- Las tareas de limpieza pueden modificar o eliminar registros cuando se cumplen sus condiciones.
+- Las actualizaciones de conjuntos de datos pueden requerir acceso de red y modificar datos locales.
+
+**Siguiente paso recomendado:** inspeccionar, sin ejecutar tareas, las condiciones y opciones efectivas que habilitan las operaciones con efectos externos o destructivos. En particular, revisar la configuración de correo, DOI/Crossref, DOAJ, validación de usuarios, suscripciones y retención de trabajos fallidos. No se debe ejecutar manualmente `scheduler.php run` ni `scheduler.php work` como prueba.
+
+**Alcance:** consulta de sólo lectura mediante `scheduler.php list`. No se ejecutaron tareas manualmente ni se modificaron servicios, configuración, datos o archivos de PROD/TEST.
