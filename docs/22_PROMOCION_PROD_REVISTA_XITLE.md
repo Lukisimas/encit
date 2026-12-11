@@ -1543,3 +1543,18 @@ Para corregir la consulta inicial que buscaba una tabla `plugins`, se consultó 
 Este resultado identifica dónde se almacenan preferencias de plugins, pero por sí solo no determina qué plugins están habilitados. El siguiente paso de inspección será consultar únicamente las filas cuya preferencia sea `enabled`, sin seleccionar otras preferencias ni valores de configuración potencialmente sensibles.
 
 **Alcance:** consulta de sólo lectura a metadatos de esquema. No se modificaron configuración, base de datos, plugins, servicios ni datos de PROD/TEST.
+
+
+### 5.41. Preferencias `enabled` de plugins en PROD (11-dic-2026)
+
+Se consultaron exclusivamente las filas de `plugin_settings` con `setting_name = 'enabled'`, mostrando `plugin_name`, `context_id` y el valor de habilitación.
+
+La consulta devolvió:
+- Con valor `1`: `defaultthemeplugin`, `dublincoremetaplugin`, `googlescholarplugin`, `htmlarticlegalleyplugin`, `informationblockplugin`, `jatstemplateplugin`, `languagetoggleblockplugin`, `lensgalleyplugin`, `makesubmissionblockplugin`, `pdfjsviewerplugin`, `staticpagesplugin`, `subscriptionblockplugin`, `tinymceplugin`, `usageeventplugin` y `webfeedplugin`.
+- Con valor `0`: `developedbyblockplugin`.
+
+Algunos plugins presentan filas con `context_id` NULL y con `context_id = 1`; otros sólo muestran el contexto 1. La consulta refleja las preferencias almacenadas y sus contextos, no constituye por sí sola un inventario exhaustivo de todos los plugins instalados ni demuestra que cada funcionalidad haya sido utilizada.
+
+No apareció un registro `enabled` para el plugin relacionado con DOAJ en este resultado. Esto no basta para concluir que la integración DOAJ esté desinstalada o inactiva: la tarea programada `APP\\plugins\\importexport\\doaj\\DOAJInfoSender` puede estar registrada aunque sus condiciones de ejecución no se cumplan. Se requiere inspeccionar los nombres de plugins/preferencias asociados a DOAJ y DOI antes de determinar su estado funcional.
+
+**Alcance:** consulta de sólo lectura de preferencias de habilitación. No se modificaron plugins, configuración, base de datos, servicios ni datos de PROD/TEST.
