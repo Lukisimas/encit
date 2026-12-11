@@ -1511,3 +1511,26 @@ La lista también mostró las próximas ejecuciones calculadas en la zona horari
 **Siguiente paso recomendado:** inspeccionar, sin ejecutar tareas, las condiciones y opciones efectivas que habilitan las operaciones con efectos externos o destructivos. En particular, revisar la configuración de correo, DOI/Crossref, DOAJ, validación de usuarios, suscripciones y retención de trabajos fallidos. No se debe ejecutar manualmente `scheduler.php run` ni `scheduler.php work` como prueba.
 
 **Alcance:** consulta de sólo lectura mediante `scheduler.php list`. No se ejecutaron tareas manualmente ni se modificaron servicios, configuración, datos o archivos de PROD/TEST.
+
+
+### 5.39. Inspección de claves de configuración y consulta inicial de plugins en PROD (11-dic-2026)
+
+Se ejecutó una inspección de sólo lectura dentro del contenedor `web` para enumerar los nombres de las claves existentes en las secciones `general`, `email`, `queues`, `schedule` y `security` de `config.inc.php`. No se imprimieron valores.
+
+La salida confirmó, entre otras, la presencia de claves relacionadas con:
+- Zona horaria, validación de usuarios y periodo de validación.
+- Transporte SMTP, remitente predeterminado y validación por correo.
+- Procesamiento de colas, retención de trabajos fallidos y ejecución del scheduler.
+- Seguridad de sesiones, SSL y secretos de aplicación.
+
+La enumeración de claves no permite determinar qué funciones están activas ni cuáles son sus valores efectivos. En particular, no se inspeccionaron ni documentaron contraseñas SMTP, claves, salts ni otros secretos.
+
+Como segundo control se intentó consultar una tabla llamada `plugins` en la base `ojs`. MariaDB respondió:
+
+```text
+ERROR 1146 (42S02): Table 'ojs.plugins' doesn't exist
+```
+
+Por tanto, esa consulta no produjo un inventario de plugins y no debe interpretarse como ausencia de plugins instalados o habilitados. Se requiere inspeccionar el esquema real de la base y localizar las tablas que almacenan la configuración de plugins antes de formular una consulta compatible con esta instalación.
+
+**Alcance:** inspección de nombres de claves de configuración y consulta SQL fallida de sólo lectura. No se modificaron configuración, base de datos, plugins, servicios ni datos de PROD/TEST.
