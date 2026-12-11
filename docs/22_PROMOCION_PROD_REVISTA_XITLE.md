@@ -1150,3 +1150,37 @@ El CLI ofrece `es` como locale sólo si está presente entre los locales soporta
 La implementación CLI no solicita zona horaria; el valor `UTC` observado anteriormente corresponde al valor inicial del formulario web y no debe confundirse con una pregunta del CLI. El CLI desactiva temporalmente el eco del terminal para leer las contraseñas, por lo que la automatización por entrada estándar deberá evitar registrar las respuestas sensibles en la salida compartida.
 
 **Estado:** la secuencia está confirmada por inspección estática del código, pero todavía no se ha ejecutado el instalador. No se ha creado el Compose efímero, ni la base, red, volúmenes o contenedores de la prueba. La instalación sigue pendiente y deberá correr como UID/GID `33:33`.
+
+
+### 5.26. Comprobación de locale español y directorios de instalación (11-dic-2026)
+
+Se continuó la inspección estática de la imagen OJS para preparar la instalación desechable con UID/GID `33:33`.
+
+#### Locale español y bootstrap
+
+Una consulta PHP que cargó directamente `lib/pkp/includes/bootstrap.php` terminó con el error `Undefined constant "INDEX_FILE_LOCATION"`. La inspección de `index.php` confirmó que OJS define `INDEX_FILE_LOCATION` con la ruta del propio archivo antes de requerir el bootstrap. Por tanto, el error corresponde a que la consulta aislada no reprodujo esa inicialización; no demuestra un defecto de la imagen ni ausencia del idioma.
+
+La búsqueda de archivos encontró los catálogos:
+
+- `/var/www/html/locale/es/locale.po`
+- `/var/www/html/locale/es_MX/locale.po`
+
+Esto confirma que ambos catálogos existen en la imagen, pero **la presencia del archivo no sustituye la comprobación de que `es` figure en `Locale::getLocales()`**, que es la lista usada por `Installer` y por la validación del formulario de instalación. La prueba de disponibilidad del locale soportado sigue pendiente. Para Xitle se mantiene como objetivo `es`, no `es_MX`.
+
+#### Directorios requeridos por el instalador
+
+La lectura de `classes/install/Install.php` confirmó que la clase concreta de OJS hereda de `PKPInstall` y añade `journals` a los directorios que se crean.
+
+La lectura de `PKPInstall::createDirectories()` confirmó que:
+
+- El directorio indicado por `filesDir` debe existir y ser escribible.
+- El directorio configurado como `public_files_dir` también debe existir y ser escribible.
+- El instalador crea dentro de ambos los subdirectorios requeridos; en el directorio privado agrega además `usageStats`.
+
+Por ello, antes de ejecutar el instalador, la configuración temporal y ambos directorios deberán estar preparados y ser escribibles por UID/GID `33:33`. No se cambiarán permisos de la imagen ni de TEST/PROD.
+
+#### Zona horaria
+
+`PKPInstall` inicializa la zona horaria de la base de datos sólo cuando recibe el parámetro `timeZone`, y utiliza ese mismo parámetro al escribir `general.time_zone` en la configuración. El formulario web tiene `UTC` como valor inicial, pero la secuencia CLI inspeccionada no pregunta por zona horaria. No debe asumirse que el CLI aplicará automáticamente ese valor del formulario web. Antes de la instalación se debe determinar si el CLI establece un valor por defecto para el parámetro o si queda ausente, y definir explícitamente cómo se configurará la zona horaria en la prueba.
+
+**Estado y alcance:** inspección estática de código y archivos compartidos por el administrador. No se ejecutó el instalador, no se creó el Compose efímero ni se modificaron archivos, imágenes, permisos, bases de datos, contenedores o servicios. PROD y TEST permanecen fuera del alcance de esta prueba.
