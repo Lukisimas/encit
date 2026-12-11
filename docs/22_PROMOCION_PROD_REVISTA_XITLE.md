@@ -1229,3 +1229,17 @@ La inspección del constructor completo de `Installer` confirma que recibe `$par
 Por tanto, no se puede inferir que la instalación CLI establezca UTC por defecto. Antes de ejecutar la prueba se debe revisar cómo `InstallTool` construye el arreglo de parámetros y si existe una vía soportada para suministrar `timeZone=UTC` sin modificar el código de la imagen ni interferir con las preguntas interactivas. No se ha ejecutado todavía el instalador.
 
 **Estado y alcance:** locale `es` confirmado mediante bootstrap con configuración temporal; comportamiento de zona horaria confirmado por inspección estática. El contenedor de consulta fue desechable y sin red. No se creó el Compose de prueba, base de datos, red, volúmenes ni instalación OJS. No se modificaron PROD/TEST ni recursos persistentes.
+
+
+### 5.30. Parámetros del CLI y ausencia de entrada para timeZone (11-dic-2026)
+
+La inspección de `InstallTool` y `tools/install.php` confirma que la instalación CLI no ofrece un argumento ni una pregunta interactiva para `timeZone`:
+
+- `OJSInstallTool::readParams()` delega la lectura de parámetros a `InstallTool::readParams()` y después pregunta únicamente si se instala la aplicación.
+- La lista de preguntas CLI incluye locale principal y adicionales, `filesDir`, cuenta administradora, motor y parámetros de base de datos, identificador OAI y activación del beacon; no incluye `timeZone`.
+- `InstallTool::install()` construye `new Install($this->params)` y ejecuta el instalador con ese arreglo.
+- El constructor de `Installer` asigna el arreglo recibido sin agregar valores predeterminados. Por tanto, no existe evidencia de que `timeZone` se complete automáticamente en el flujo CLI.
+
+No se debe intentar suministrar `timeZone=UTC` como argumento de consola: el código revisado no procesa argumentos de ese tipo. Tampoco se modificará la imagen para inyectar el parámetro. Para la prueba aislada se revisará el bloque de `PKPInstall::createConfig()` y el valor correspondiente en el template. La base de datos desechable se configurará en UTC; después se verificará qué valor quedó en `general.time_zone` y, si procede, se ajustará únicamente la configuración temporal de la prueba.
+
+**Estado y alcance:** inspección estática de `InstallTool` y `tools/install.php) compartida por el administrador. No se ejecutó el instalador ni se creó infraestructura efímera. No se modificaron PROD/TEST, la imagen ni recursos persistentes.
