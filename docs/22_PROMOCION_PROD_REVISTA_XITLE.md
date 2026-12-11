@@ -1184,3 +1184,16 @@ Por ello, antes de ejecutar el instalador, la configuración temporal y ambos di
 `PKPInstall` inicializa la zona horaria de la base de datos sólo cuando recibe el parámetro `timeZone`, y utiliza ese mismo parámetro al escribir `general.time_zone` en la configuración. El formulario web tiene `UTC` como valor inicial, pero la secuencia CLI inspeccionada no pregunta por zona horaria. No debe asumirse que el CLI aplicará automáticamente ese valor del formulario web. Antes de la instalación se debe determinar si el CLI establece un valor por defecto para el parámetro o si queda ausente, y definir explícitamente cómo se configurará la zona horaria en la prueba.
 
 **Estado y alcance:** inspección estática de código y archivos compartidos por el administrador. No se ejecutó el instalador, no se creó el Compose efímero ni se modificaron archivos, imágenes, permisos, bases de datos, contenedores o servicios. PROD y TEST permanecen fuera del alcance de esta prueba.
+
+
+### 5.27. Bootstrap de consulta, locale soportado y zona horaria CLI (11-dic-2026)
+
+Se intentó consultar `PKP\\facades\\Locale::getLocales()` desde PHP CLI definiendo `INDEX_FILE_LOCATION` y cargando `lib/pkp/includes/bootstrap.php`. La consulta no llegó a evaluar los locales porque la inicialización de la aplicación requiere `config.inc.php`; la imagen contiene `config.TEMPLATE.inc.php`, pero no el archivo de configuración instalado. El error `Cannot read configuration file /var/www/html/config.inc.php` es una limitación de esa consulta aislada y **no demuestra que el locale `es` esté ausente o no esté soportado**.
+
+La inspección de `InstallTool::readParams()` confirma que el CLI recoge locale principal, locales adicionales, directorio privado, credenciales del administrador, parámetros de base de datos, identificador OAI y activación del beacon. No recoge `timeZone`.
+
+La inspección de `PKPInstall::preInstall()` confirma que la inicialización de la zona horaria de la base de datos se ejecuta únicamente si `getParam('timeZone')` devuelve un valor. El formulario web y su valor inicial `UTC` no forman parte de la secuencia CLI. Por tanto, no se debe afirmar que la instalación CLI establezca la zona horaria en UTC. Antes de instalar se debe revisar el constructor y los valores predeterminados de `Installer`, así como el comportamiento de escritura de configuración, y decidir cómo fijar explícitamente la zona horaria de la prueba.
+
+**Pendientes:** confirmar `es` en la lista efectiva `Locale::getLocales()` mediante una inicialización de consulta que disponga de configuración temporal; revisar si el parámetro `timeZone` recibe algún valor por defecto; verificar el destino y permisos con que se escribe `config.inc.php`.
+
+**Alcance:** inspección de código y errores de consultas PHP aisladas compartidos por el administrador. No se ejecutó el instalador ni se crearon recursos efímeros. No se modificaron PROD, TEST, imágenes ni configuración persistente.
