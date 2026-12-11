@@ -1125,3 +1125,28 @@ El formulario acepta `timeZone`, `locale`, `additionalLocales`, `filesDir`, dato
 A la fecha de esta inspección no se había creado el proyecto Compose temporal, la red, los volúmenes, la base de datos ni contenedores bajo el prefijo `encit-ojs-uid33-`. Tampoco se había ejecutado el instalador. La decisión de ejecutar la instalación con UID/GID `33:33` queda establecida para la prueba aislada, pero su resultado todavía no está validado.
 
 **Alcance:** se documentaron las salidas de inspección compartidas por el administrador. No se modificaron imágenes, permisos, archivos, contenedores, redes, volúmenes, bases de datos ni servicios de PROD/TEST. No se ejecutó la instalación OJS ni se iniciaron worker o scheduler.
+
+
+### 5.25. Secuencia CLI de instalación para la prueba UID/GID 33:33 (11-dic-2026)
+
+Se inspeccionó el código de `PKP\\cliTool\\InstallTool::readParams()` y se confirmó la secuencia exacta de entrada estándar para el instalador CLI de OJS:
+
+1. Locale principal (predeterminado `en`).
+2. Locales adicionales (selección múltiple; vacío significa ninguno).
+3. Directorio privado de archivos (`filesDir`).
+4. Usuario administrador.
+5. Contraseña del administrador y repetición; el instalador vuelve a preguntar hasta que coincidan.
+6. Correo del administrador.
+7. Controlador de base de datos.
+8. Host de base de datos (predeterminado vacío).
+9. Usuario de base de datos (predeterminado vacío).
+10. Contraseña de base de datos (predeterminado vacío).
+11. Nombre de base de datos (obligatorio).
+12. Identificador del repositorio OAI (obligatorio).
+13. Activación del beacon, con valor predeterminado afirmativo; para esta prueba se responderá negativamente.
+
+El CLI ofrece `es` como locale sólo si está presente entre los locales soportados por la imagen; debe confirmarse en la salida real del instalador antes de enviar la secuencia automatizada. La selección vacía de locales adicionales es válida. Se configurará el directorio privado como `/var/ojs-files`, y el host MariaDB como `db` dentro de la red aislada. Se usarán una base de datos, usuario y contraseñas aleatorios y exclusivos de la prueba. El identificador OAI será local y exclusivo. El beacon se desactivará.
+
+La implementación CLI no solicita zona horaria; el valor `UTC` observado anteriormente corresponde al valor inicial del formulario web y no debe confundirse con una pregunta del CLI. El CLI desactiva temporalmente el eco del terminal para leer las contraseñas, por lo que la automatización por entrada estándar deberá evitar registrar las respuestas sensibles en la salida compartida.
+
+**Estado:** la secuencia está confirmada por inspección estática del código, pero todavía no se ha ejecutado el instalador. No se ha creado el Compose efímero, ni la base, red, volúmenes o contenedores de la prueba. La instalación sigue pendiente y deberá correr como UID/GID `33:33`.
