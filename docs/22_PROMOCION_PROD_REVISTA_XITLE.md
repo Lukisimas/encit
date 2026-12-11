@@ -1049,3 +1049,44 @@ La prueba funcional puede avanzar mediante un Compose desechable con MariaDB nue
 Se mantiene el criterio de no publicar puertos, no usar redes externas, no montar datos ni configuración de PROD/TEST y no usar credenciales institucionales. Los procesos worker y scheduler se probarán como UID/GID `33:33`; la prueba debe observar arranque, conexión a la base instalada, logs, señales y escritura en las rutas operativas.
 
 **Alcance:** se documentó la salida de inspección compartida por el administrador. No se ejecutó el instalador, no se creó ni inició un Compose aislado, no se invocaron `jobs.php` ni `scheduler.php`, y no se modificaron recursos de PROD o TEST. La prueba funcional sigue pendiente.
+
+
+### 5.23. Inspección de PKPInstall, worker de jobs y scheduler (11-dic-2026)
+
+El administrador compartió la lectura de las implementaciones PHP de la imagen OJS fijada por digest. La revisión permite precisar los requisitos del instalador y distinguir las operaciones de consulta de las que ejecutan trabajos o tareas.
+
+#### Requisitos y efectos del instalador
+
+`PKPInstall::preInstall()` toma los parámetros del formulario CLI y configura la conexión Laravel a la base de datos con el motor, host, puerto, nombre, usuario y contraseña proporcionados. También registra el locale principal y los adicionales, y puede inicializar la zona horaria de la conexión.
+
+Antes de instalar, `createDirectories()` exige que existan y sean escribibles tanto el directorio `files_dir` como `public_files_dir`. En el primero crea `site` y `usageStats`; en el segundo crea `site`. Por tanto, ambos directorios deben montarse y tener permisos adecuados para el usuario que ejecute el instalador. No basta con proporcionar una ruta inexistente.
+
+`createConfig()` escribe, entre otros, `app_key`, `installed=On`, `base_url`, `allowed_hosts`, configuración de base de datos, locale, charset, `files_dir` e identificador OAI. `createData()` crea el usuario administrador inicial y su grupo de administración. La instalación debe ejecutarse una sola vez contra la base desechable nueva y con rutas exclusivas de la prueba.
+
+#### Worker de trabajos
+
+`tools/jobs.php` distingue operaciones de consulta y de mutación/ejecución. `list` y `total` consultan la cola; `work` inicia el worker persistente; `run` procesa trabajos en cola; `test` despacha trabajos de prueba; `purge`, `failed --clear`, `failed --redispatch` y `restart` modifican el estado de trabajos o la señal de reinicio.
+
+El método `work()` comprueba que la aplicación no esté en mantenimiento ni en modo sandbox. Si se pasa `--test`, utiliza la cola de pruebas en lugar de la cola ordinaria. En otro caso usa la conexión y cola predeterminadas. El worker permanece como daemon y procesa trabajos según su configuración. La futura prueba debe limitarse a la cola de pruebas de la base recién instalada y utilizar un trabajo sintético exitoso; no debe consumir la cola normal ni ejecutar operaciones de limpieza/reenvío.
+
+#### Scheduler
+
+`tools/scheduler.php` ofrece operaciones diferentes:
+- `list` enumera los eventos programados, su expresión cron, zona horaria y próxima ejecución; no invoca los eventos.
+- `run` ejecuta las tareas que estén vencidas.
+- `work` inicia un daemon que comprueba el reloj y lanza `run` al inicio de cada minuto.
+- `test` permite ejecutar una tarea seleccionada.
+
+El scheduler también comprueba las condiciones de mantenimiento y sandbox antes de procesar tareas. Debido a que `work` invoca periódicamente `run`, iniciar ese daemon sin conocer primero la lista de eventos podría ejecutar tareas programadas. La primera comprobación funcional será únicamente `scheduler.php list`; no se ejecutarán `run`, `test` ni `work` hasta revisar y aprobar explícitamente la lista de eventos para la instancia aislada.
+
+#### Procedimiento ajustado
+
+1. Crear el proyecto Compose aislado con MariaDB nueva, red interna, config y directorios de archivos/public exclusivos.
+2. Garantizar que `files_dir` y `public_files_dir` existan y sean escribibles por el UID/GID de la prueba.
+3. Ejecutar el instalador CLI una vez, con parámetros temporales y sin beacon.
+4. Consultar la cola de jobs y el total; confirmar que la cola ordinaria y la de fallidos estén vacías.
+5. Consultar `scheduler list` y revisar los eventos, sin dispararlos.
+6. Probar el worker con un job sintético en la cola de pruebas y límites de ejecución; verificar identidad `33:33`, procesamiento correcto, logs y salida.
+7. Mantener pendiente la prueba del daemon scheduler hasta que la lista de eventos demuestre que no habrá efectos externos ni editoriales. En su caso, realizar una prueba acotada y detenerla expresamente.
+
+**Alcance:** la revisión se basó en la lectura de código compartida por el administrador. No se ejecutaron instalador, jobs ni scheduler; no se creó Compose temporal ni se modificó PROD o TEST. La validación funcional de ambos procesos permanece pendiente.
