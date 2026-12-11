@@ -1243,3 +1243,29 @@ La inspección de `InstallTool` y `tools/install.php` confirma que la instalaci�
 No se debe intentar suministrar `timeZone=UTC` como argumento de consola: el código revisado no procesa argumentos de ese tipo. Tampoco se modificará la imagen para inyectar el parámetro. Para la prueba aislada se revisará el bloque de `PKPInstall::createConfig()` y el valor correspondiente en el template. La base de datos desechable se configurará en UTC; después se verificará qué valor quedó en `general.time_zone` y, si procede, se ajustará únicamente la configuración temporal de la prueba.
 
 **Estado y alcance:** inspección estática de `InstallTool` y `tools/install.php) compartida por el administrador. No se ejecutó el instalador ni se creó infraestructura efímera. No se modificaron PROD/TEST, la imagen ni recursos persistentes.
+
+
+### 5.31. Tratamiento de time_zone por ConfigParser durante la instalación CLI (11-dic-2026)
+
+Se completó la inspección de `PKPInstall::createConfig()`, `Installer::updateConfig()` y `PKP\\config\\ConfigParser::updateConfig()` para determinar qué ocurre con la zona horaria durante la instalación CLI.
+
+La plantilla `config.TEMPLATE.inc.php` contiene explícitamente:
+
+```ini
+time_zone = "UTC"
+```
+
+Sin embargo, `PKPInstall::createConfig()` incluye explícitamente `general.time_zone` en el arreglo que entrega a `updateConfig()`, asignándole `$this->getParam('timeZone')`. La inspección anterior confirmó que el CLI no solicita ese parámetro y que el constructor de `Installer` no introduce valores predeterminados; por ello, `getParam('timeZone')` devuelve `null`.
+
+El código de `ConfigParser::updateConfig()` establece que los parámetros no incluidos en el arreglo permanecen sin cambios. No obstante, `time_zone` sí está incluido. Para cada variable incluida, el parser toma el valor recibido, lo procesa y reconstruye la línea de configuración. En consecuencia, no se conserva el UTC de la plantilla por el mero hecho de que el parámetro CLI esté ausente. Con el valor nulo observado, el código puede generar una asignación vacía; el resultado exacto deberá verificarse leyendo el archivo generado en la instalación desechable.
+
+La escritura posterior se realiza mediante `ConfigParser::writeConfig()`, que exige que el archivo existente sea escribible o que su directorio padre permita crearlo. El instalador reinicia después la caché de configuración.
+
+**Decisión para la prueba UID/GID 33:33:**
+- No modificar la imagen ni su plantilla.
+- Ejecutar la instalación sólo en el entorno efímero autorizado.
+- Leer el `config.inc.php` resultante y comprobar el valor efectivo de `general.time_zone`.
+- Si quedó vacío o distinto de UTC, corregir exclusivamente el archivo temporal de esa instancia a `time_zone = "UTC"`, con permisos adecuados para `33:33`.
+- Comprobar separadamente la zona horaria de la sesión/conexión MariaDB; el CLI no ejecuta `initializeDatabaseTimeZone()` cuando `timeZone` está ausente, por lo que no se presume que la sesión quede configurada por el instalador.
+
+**Estado y alcance:** conclusión derivada de la lectura de código y de la salida compartida por el administrador. Todavía no se ha ejecutado el instalador ni se ha creado el Compose efímero, la base de datos o los directorios de la prueba. No se modificaron PROD, TEST, la imagen, la plantilla ni recursos persistentes.
