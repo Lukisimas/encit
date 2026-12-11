@@ -1363,3 +1363,51 @@ El parámetro `--only=success` limita el despacho a `TestJobSuccess`; no se soli
 En este punto no se ha ejecutado `jobs.php run`, `jobs.php work`, `scheduler.php run` ni `scheduler.php work`; tampoco se inició un worker o scheduler persistente. No se debe procesar la cola hasta consultar directamente en MariaDB el número y contenido de los trabajos de `queuedTestJob`, confirmar que hay exactamente un `TestJobSuccess` y que no existen otros trabajos en esa cola, y volver a verificar que `failed_jobs` está vacío. Sólo después de esa comprobación se podrá valorar la ejecución única y acotada del trabajo de prueba.
 
 **Alcance:** operación limitada a la base, red, volumen, configuración y contenedores desechables `encit-ojs-uid33`. No se modificaron PROD ni TEST, sus servicios o datos, la imagen, Jenkins o Gitea. No se alteraron permisos del `.env` ni se ejecutaron tareas programadas.
+
+
+### 5.34. Ejecución única de TestJobSuccess en queuedTestJob (11-dic-2026)
+
+Se continuó la prueba funcional en el entorno desechable `encit-ojs-uid33`, después de inspeccionar directamente la tabla `jobs` de MariaDB.
+
+#### Inspección previa de la cola
+
+La consulta SQL de sólo lectura identificó un único registro en `queuedTestJob`:
+
+- `id = 1`
+- `queue = queuedTestJob`
+- `attempts = 0`
+- `reserved_at = NULL`
+- `command_name = PKP\\jobs\\testJobs\\TestJobSuccess`
+
+El conteo por cola indicó `queuedTestJob = 1`; el conteo de `failed_jobs` fue `0`. No se mostró el payload completo del trabajo.
+
+#### Ejecución acotada
+
+Desde el host `pruebas`, fuera del contenedor, se ejecutó:
+
+```bash
+cd /srv/encit/tmp/encit-ojs-uid33
+sudo docker compose exec -T ojs \
+  php /var/www/html/lib/pkp/tools/jobs.php run --test --once
+```
+
+El proceso PHP se ejecutó dentro del contenedor OJS con el UID/GID `33:33` configurado para el servicio. La salida confirmó:
+
+```text
+[2026-12-11 20:37:26][1] Processing: PKP\\jobs\\testJobs\\TestJobSuccess
+Test success job
+[2026-12-11 20:37:26][1] Processed:  PKP\\jobs\\testJobs\\TestJobSuccess
+
+[OK] Se ha completado la ejecución de 1 trabajos en la cola llamada
+     queuedTestJob.
+```
+
+Esto confirma que el worker tomó y ejecutó el trabajo de prueba exitosamente. La implementación de `TestJobSuccess::handle()` escribe el mensaje `Test success job` en el registro de errores de PHP; no envía correos ni realiza operaciones editoriales.
+
+#### Verificación posterior y alcance
+
+La consulta posterior compartida reportó `failed_jobs = 0`. No se recibió en la salida compartida el detalle de las consultas `SELECT` sobre `jobs` ni el conteo por cola, por lo que no se registra como verificada independientemente la ausencia de filas pendientes después de la ejecución.
+
+La prueba confirma el ciclo de despacho y ejecución de un único `TestJobSuccess` en la cola especial `queuedTestJob`, utilizando `--test --once`. No se ejecutó `jobs.php work`, no se inició un worker persistente y no se ejecutó ninguna tarea del scheduler.
+
+**Alcance:** prueba limitada a los contenedores, red, volumen, configuración y base de datos desechables `encit-ojs-uid33`. No se modificaron TEST ni PROD, sus servicios o datos, Jenkins, Gitea ni la imagen desplegada.
