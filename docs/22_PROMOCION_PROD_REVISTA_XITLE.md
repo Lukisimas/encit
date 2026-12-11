@@ -1453,3 +1453,19 @@ trabajos_fallidos
 Esto confirma que la tabla `failed_jobs` tenía cero registros en el momento de la consulta. El administrador no compartió la salida de la consulta agrupada de la tabla `jobs`; por tanto, todavía no se puede concluir si existen trabajos pendientes o reservados ni afirmar que las colas estén vacías.
 
 **Siguiente control:** obtener un conteo total de `jobs` y, si existen registros, el desglose por cola, sin consultar ni mostrar el campo `payload`. No se ejecutaron ni eliminaron trabajos y no se modificó PROD.
+
+
+### 5.37. Conteo total de trabajos pendientes en PROD (11-dic-2026)
+
+El administrador ejecutó una consulta SQL de sólo lectura contra la tabla `jobs` de la MariaDB de producción. La salida compartida fue:
+
+```text
+trabajos_pendientes
+0
+```
+
+El conteo total confirma que, en el momento de la consulta, la tabla `jobs` no contenía registros. Por tanto, no había trabajos pendientes en ninguna cola, incluidos los trabajos reservados, ya que el resultado corresponde al total de filas de la tabla.
+
+En conjunto con el resultado de la sección 5.36 (`failed_jobs = 0`), se concluye que en ese instante no había trabajos encolados ni trabajos fallidos registrados en PROD. Esta observación no implica que el worker esté detenido: el servicio persistente continúa siendo independiente del procesamiento automático asociado a solicitudes web y puede consumir trabajos que se generen posteriormente. Tampoco demuestra que la cola permanezca vacía de forma permanente.
+
+**Alcance:** consulta SQL de sólo lectura y conteo agregado; no se consultaron payloads ni se ejecutaron, reservaron o eliminaron trabajos. No se modificaron PROD, TEST, servicios, configuración, datos, Jenkins ni Gitea.
