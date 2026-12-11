@@ -1012,3 +1012,40 @@ La validación funcional se diseñará con proyecto Compose, red interna, MariaD
 La mera conexión a una base vacía sin esquema OJS no se considerará validación funcional. Tampoco se permitirá que scheduler procese tareas editoriales reales ni que worker consuma trabajos reales. La prueba debe usar una instalación nueva desechable y verificar qué tareas/trabajos existen antes de dejar los procesos en ejecución.
 
 **Alcance:** se documentaron las salidas y archivos compartidos por el administrador. No se ejecutó el instalador OJS, no se creó ni inició un Compose temporal, no se modificaron contenedores, redes, volúmenes, archivos o bases de datos de PROD/TEST, y no se cambió el estado del repositorio Gitea. La validación funcional permanece pendiente.
+
+
+### 5.22. Inspección del instalador CLI para preparar la instancia OJS desechable (11-dic-2026)
+
+El administrador compartió la inspección de la imagen OJS fijada por digest, realizada en el host `pruebas`. Se revisó el instalador CLI, la clase de instalación, las claves relevantes de la plantilla y el inventario de contenedores en ejecución.
+
+#### Comportamiento del instalador
+
+Se confirmó que la herramienta de instalación es `/var/www/html/tools/install.php`. El archivo carga el bootstrap de OJS y ejecuta `PKP\\cliTool\\InstallTool`; no implementa una opción de ayuda autónoma. La clase `InstallTool` solicita los parámetros por `STDIN`, entre ellos:
+
+- Idioma principal y locales adicionales.
+- Directorio de archivos.
+- Nombre de usuario, contraseña (dos veces) y correo del administrador OJS.
+- Motor, host, usuario, contraseña y nombre de la base de datos.
+- Identificador del repositorio OAI.
+- Activación opcional del beacon.
+- Confirmación final para instalar la aplicación.
+
+La implementación OJS `APP\\install\\Install` hereda de `PKPInstall`. El comentario de la clase indica que la instalación crea las tablas y los datos iniciales de la base de datos y actualiza el archivo de configuración con los parámetros de instalación. Por ello, el instalador puede utilizarse para crear una instancia OJS completa sobre una MariaDB exclusivamente desechable.
+
+La ejecución previa de `php tools/install.php --help` no constituye una prueba de instalación: el bootstrap falló al no encontrar `config.inc.php`. No se volvió a ejecutar el instalador en esta inspección.
+
+#### Plantilla e inventario del host
+
+La plantilla contiene, entre otras, las claves `app_key`, `installed`, `base_url`, `allowed_hosts`, `sandbox`, `driver`, `host`, `username`, `password`, `name` y `files_dir`. Los valores observados incluyen `installed = Off`, `driver = mysqli`, `host = localhost`, usuario/base de datos de ejemplo `ojs` y `files_dir = files`. La plantilla reporta zona horaria `UTC` y charset de conexión `utf8`.
+
+Estos valores son únicamente valores iniciales del template; no deben reutilizarse sin adaptar host, credenciales, nombre de base y directorio de archivos al Compose temporal. La configuración de prueba deberá apuntar al servicio MariaDB por su nombre DNS dentro de la red privada de ese proyecto y a un directorio de archivos exclusivo.
+
+El inventario compartido del host mostró los contenedores TEST `encit-revista-test-web-1` y `encit-revista-test-db-1`, además de los contenedores de la plataforma de control. No apareció ningún contenedor del proyecto aislado. Esto confirma que la inspección no creó ni inició la instancia temporal.
+
+#### Decisión para la siguiente etapa
+
+La prueba funcional puede avanzar mediante un Compose desechable con MariaDB nueva, red bridge interna, configuración y directorios propios. Se suministrarán de forma controlada las respuestas al instalador CLI para completar el esquema OJS. Antes de iniciar worker o scheduler se inspeccionarán las tareas y trabajos presentes en esa instancia nueva, para no ejecutar operaciones editoriales ni depósitos externos.
+
+Se mantiene el criterio de no publicar puertos, no usar redes externas, no montar datos ni configuración de PROD/TEST y no usar credenciales institucionales. Los procesos worker y scheduler se probarán como UID/GID `33:33`; la prueba debe observar arranque, conexión a la base instalada, logs, señales y escritura en las rutas operativas.
+
+**Alcance:** se documentó la salida de inspección compartida por el administrador. No se ejecutó el instalador, no se creó ni inició un Compose aislado, no se invocaron `jobs.php` ni `scheduler.php`, y no se modificaron recursos de PROD o TEST. La prueba funcional sigue pendiente.
