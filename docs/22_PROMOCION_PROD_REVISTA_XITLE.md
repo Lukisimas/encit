@@ -972,3 +972,43 @@ La prueba acredita identidad, lectura de scripts y escritura básica en rutas op
 TEST conserva deliberadamente sólo `db` y `web`; esta prueba no añadió worker ni scheduler a TEST. No se modificaron servicios, contenedores, permisos, imágenes, archivos ni datos en PROD o TEST.
 
 **Conclusión:** la prueba básica no detectó incompatibilidades de identidad, lectura o escritura con UID/GID 33:33 en las rutas evaluadas. El cambio sigue siendo una propuesta pendiente de validación funcional; no se considera aprobado para producción.
+
+
+### 5.21. Inspección del material de despliegue y preparación de la prueba funcional aislada (11-dic-2026)
+
+Se revisaron los archivos compartidos del repositorio local `encit-infrastructure`, así como la imagen OJS disponible en el host de pruebas. Esta revisión se realizó para diseñar una prueba funcional de worker y scheduler con UID/GID `33:33`, sin reutilizar recursos de PROD o TEST.
+
+#### Estado del repositorio Gitea
+
+El administrador reportó la rama `main`, HEAD `68bb81f20c5165ed6d2123539d7a9f7e9a4f7c71` y el archivo `repos/revista/deploy/production/docker-compose.yml` modificado pero sin confirmar (`M`). El contenido compartido conserva `user: "33:33"` únicamente en `worker` y `scheduler`; `web` no tiene ese ajuste. No se reportó commit ni push. Esta modificación sigue siendo local y no debe considerarse desplegada ni efectiva en PROD.
+
+#### Compose y material TEST
+
+El Compose TEST compartido declara `db`, `web`, `worker` y `scheduler`; los cuatro servicios comparten los volúmenes de configuración, archivos, public y cache, y se conectan a una red externa `encit_control_edge`. Sin embargo, las inspecciones previas del entorno TEST en ejecución reportaron únicamente los servicios `db` y `web`. Por tanto, el archivo versionado no se toma como prueba de que worker y scheduler estén activos en el entorno TEST real ni se propone añadirlos allí de forma permanente.
+
+Se detectó una diferencia que debe resolverse al preparar cualquier Compose temporal: el Compose TEST compartido monta `OJS_FILES_DIR` en `/var/www/ojs-files`, mientras que la configuración y las inspecciones de PROD usan `/var/ojs-files` como `files_dir`. La prueba aislada debe usar una única ruta coherente con la configuración temporal y validar explícitamente el montaje.
+
+#### Generación de configuración e imagen
+
+El script `repos/revista/scripts/generate-config.sh` genera `config.inc.php` desde el template de la imagen, pero está diseñado para un entorno desplegado: carga un archivo `.env`, crea directorios y obtiene el template desde `${REGISTRY}/encit/ojs:${IMAGE_TAG}`. No se ejecutó porque no corresponde directamente a la referencia inmutable de la imagen probada ni a un entorno efímero. Se usará sólo como referencia para preparar una configuración temporal independiente.
+
+La inspección de la imagen exacta `git.infra.encit.unam.mx/encit/revista@sha256:f023a639a7aa3a1653ed14d87061ad3400c2babc5f37b9daa97d1596d14b4a13` reportó:
+
+- `/var/www/html/config.TEMPLATE.inc.php` existe (modo `0640`, UID/GID `0:0`).
+- `/var/www/html/config.inc.php` no existe en la imagen, como se espera cuando se suministra mediante un montaje externo.
+- `tools/install.php`, `lib/pkp/tools/jobs.php` y `lib/pkp/tools/scheduler.php` existen.
+- No existe `/var/www/html/lib/pkp/tools/install.php`; la herramienta de instalación identificada es `/var/www/html/tools/install.php`.
+
+#### Instalador CLI
+
+La ejecución exploratoria de `php tools/install.php --help` terminó con una excepción al no encontrar `config.inc.php`. La lectura del código confirmó que `tools/install.php` carga primero el bootstrap de OJS y luego ejecuta un instalador interactivo que solicita parámetros por entrada estándar; no es una utilidad de ayuda autónoma. Por ello, no se volverá a invocar sin antes suministrar una configuración válida y una base de datos desechable.
+
+El template contiene las claves relevantes para configurar la instancia aislada: `app_key`, `installed`, `base_url`, `allowed_hosts`, `sandbox`, `driver`, `host`, `username`, `password`, `name` y `files_dir`. La configuración temporal sólo deberá marcar `installed = On` después de que la base desechable tenga el esquema OJS correctamente instalado.
+
+#### Diseño y límites de la siguiente prueba
+
+La validación funcional se diseñará con proyecto Compose, red interna, MariaDB, configuración y directorios desechables exclusivos. No publicará puertos, no montará archivos ni volúmenes de PROD/TEST, no se conectará a redes externas existentes y no usará credenciales institucionales. La prueba debe comprobar por separado el arranque de worker y scheduler como UID/GID `33:33`, la conexión a la base OJS de prueba, el comportamiento de logs/señales y las rutas de escritura.
+
+La mera conexión a una base vacía sin esquema OJS no se considerará validación funcional. Tampoco se permitirá que scheduler procese tareas editoriales reales ni que worker consuma trabajos reales. La prueba debe usar una instalación nueva desechable y verificar qué tareas/trabajos existen antes de dejar los procesos en ejecución.
+
+**Alcance:** se documentaron las salidas y archivos compartidos por el administrador. No se ejecutó el instalador OJS, no se creó ni inició un Compose temporal, no se modificaron contenedores, redes, volúmenes, archivos o bases de datos de PROD/TEST, y no se cambió el estado del repositorio Gitea. La validación funcional permanece pendiente.
