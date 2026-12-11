@@ -1411,3 +1411,32 @@ La consulta posterior de sólo lectura se repitió y su salida completa mostró 
 La prueba confirma el ciclo de despacho y ejecución de un único `TestJobSuccess` en la cola especial `queuedTestJob`, utilizando `--test --once`. No se ejecutó `jobs.php work`, no se inició un worker persistente y no se ejecutó ninguna tarea del scheduler.
 
 **Alcance:** prueba limitada a los contenedores, red, volumen, configuración y base de datos desechables `encit-ojs-uid33`. No se modificaron TEST ni PROD, sus servicios o datos, Jenkins, Gitea ni la imagen desplegada.
+
+### 5.35. Inspección de actividad del worker y scheduler en PROD (11-dic-2026)
+
+Se revisaron los registros recientes de los servicios `worker` y `scheduler` en el host `produccion`, sin modificar contenedores ni configuración.
+
+#### Worker
+
+La consulta de las últimas dos horas filtrada por mensajes de procesamiento, finalización, fallos, excepciones, errores y jobs no devolvió líneas.
+
+Este resultado **no demuestra que el worker esté detenido ni que la cola esté vacía**. Es compatible con un worker en espera cuando no hay trabajos disponibles, pero también puede depender de qué salida registre el proceso y de cómo Docker capture sus mensajes. La actividad y el estado real de las colas deben contrastarse con consultas SQL de sólo lectura a las tablas `jobs` y `failed_jobs`, sin consultar ni exponer payloads.
+
+#### Scheduler
+
+Los registros mostraron invocaciones repetidas aproximadamente cada 60 segundos. En las ejecuciones observadas entre las 20:16 y las 20:48 UTC del 11-dic-2026 apareció el mensaje:
+
+```text
+INFO  No scheduled commands are ready to run.
+```
+
+Esto confirma que el bucle CLI del servicio invocó el scheduler durante el intervalo y que, en esas ejecuciones, no había comandos programados listos para ejecutarse. No se observaron errores en el fragmento compartido. El resultado concuerda con la configuración efectiva `schedule.task_runner = Off`: esa opción desactiva el runner interno asociado a solicitudes web, pero no impide la invocación explícita de `scheduler.php run` desde el bucle CLI del contenedor.
+
+#### Interpretación y controles pendientes
+
+- El worker persistente sigue siendo un proceso independiente del `job_runner` web; el valor `queues.job_runner = Off` no lo desactiva.
+- La ausencia de líneas del worker en el filtro no permite concluir que haya procesado trabajos ni que no existan trabajos pendientes o fallidos.
+- El scheduler está invocándose, pero en el intervalo observado no encontró comandos listos. Esto no equivale a una validación funcional de todas las tareas programadas ni de sus efectos.
+- El siguiente control es consultar, sin mostrar payloads, conteos por cola, trabajos reservados, antigüedad de disponibilidad y total de `failed_jobs` en la MariaDB de PROD. Después se revisará la definición Compose de `worker` y `scheduler`, incluidos usuario, comando y montajes.
+
+**Alcance:** lectura de logs compartidos por el administrador. No se detuvieron ni reiniciaron servicios, no se ejecutaron manualmente jobs o tareas, no se modificaron PROD ni TEST, y no se alteraron archivos, configuración, permisos, bases de datos, Jenkins o Gitea.
